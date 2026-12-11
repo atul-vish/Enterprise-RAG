@@ -222,4 +222,5 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
+# PostgreSQL session files
 rag-postgrel.session.sql
