@@ -225,3 +225,4 @@ __marimo__/
 # PostgreSQL session files
 rag-postgrel.session.sql
 test/
+config_test.py
