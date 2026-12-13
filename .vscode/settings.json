@@ -8,12 +8,12 @@
       },
       "ssh": "Disabled",
       "previewLimit": 50,
-      "server": "dpg-dcdv6hnlot8c739rg9d0-a.oregon-postgres.render.com",
+      "server": "ep-solitary-wave-birarc72-pooler.c-5.ap-southeast-1.aws.neon.tech",
       "port": 5432,
       "driver": "PostgreSQL",
       "name": "rag-postgrel",
-      "database": "rag_postgrel",
-      "username": "rag_postgrel_user"
+      "database": "neondb",
+      "username": "neondb_owner"
     }
   ]
 }
