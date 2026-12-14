@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Enterprise RAG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap">
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="icon" type="image/png" sizes="64x64" href="/static/favicon.png">
+<link rel="apple-touch-icon" href="/static/favicon.png">
+<link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+
+<div id="stage"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><canvas id="gl" aria-hidden="true"></canvas></div>
+
+
+<div class="intro" aria-hidden="true"><div class="mark"><h2>
+<em class="iw"><span style="animation-delay:.32s">E</span><span style="animation-delay:.39s">N</span><span style="animation-delay:.46s">T</span><span style="animation-delay:.53s">E</span><span style="animation-delay:.60s">R</span><span style="animation-delay:.67s">P</span><span style="animation-delay:.74s">R</span><span style="animation-delay:.81s">I</span><span style="animation-delay:.88s">S</span><span style="animation-delay:.95s">E</span></em>
+<em class="iw"><span style="animation-delay:1.02s">R</span><span style="animation-delay:1.09s">A</span><span style="animation-delay:1.16s">G</span></em></h2><div class="line"></div></div></div>
+
+<header class="nav">
+  <button class="brand" data-go="home" aria-label="Enterprise RAG, back to top"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1l2.7 8.3L23 12l-8.3 2.7L12 23l-2.7-8.3L1 12l8.3-2.7z"/></svg>Enterprise RAG</button>
+  <nav class="pills" id="pills" aria-label="Pages"><span class="pillind" id="pillind"></span>
+    <button class="pill" data-go="home">Overview</button><button class="pill" data-go="chat">Knowledge chat</button><button class="pill" data-go="documents">Documents</button><button class="pill" data-go="approvals">Approvals<em class="badge" id="badge2">0</em></button><button class="pill" data-go="metrics">Metrics</button><button class="pill" data-go="pipeline">How it works</button></nav>
+  <button class="cta" data-go="chat">Ask a question</button>
+</header>
+
+<main id="pages">
+<div class="pg on" id="p-home" data-route="home"><div class="pg-home">
+  <div class="hero-copy">
+    <div class="eyebrow">Retrieval-augmented answers, with receipts</div>
+    <h1 id="h1">Ask your organization's knowledge.</h1>
+    <p class="lead">Enterprise RAG answers only from approved documents. Every answer shows its source, risky requests wait for a person, and every step leaves a trace.</p>
+    <div class="row"><button class="btn dark" data-go="chat">Ask a question</button><button class="btn" data-go="pipeline">See how it works</button></div>
+    <div class="stack"><span>Amazon S3</span><span>Bedrock Titan</span><span>Pinecone</span><span>LangGraph</span><span>Nova Lite</span><span>PostgreSQL</span><span>GlassFlow Rius</span></div>
+  </div>
+  <div class="tiles"><button class="tile card tilt" data-go="chat" style="--c:var(--sage)"><i class="dot"></i><b>Knowledge chat</b><span>Ask in plain language and get cited answers.</span><em>Open →</em></button><button class="tile card tilt" data-go="documents" style="--c:var(--blue)"><i class="dot"></i><b>Documents</b><span>Upload files and watch them get indexed.</span><em>Open →</em></button><button class="tile card tilt" data-go="approvals" style="--c:var(--rose)"><i class="dot"></i><b>Approvals</b><span>Risky requests wait for a person.</span><em>Open →</em></button><button class="tile card tilt" data-go="metrics" style="--c:var(--sand)"><i class="dot"></i><b>Metrics</b><span>Latency and traces for every step.</span><em>Open →</em></button><button class="tile card tilt" data-go="pipeline" style="--c:var(--lilac)"><i class="dot"></i><b>How it works</b><span>From upload to answer in six steps.</span><em>Open →</em></button></div>
+</div></div>
+
+<div class="pg" id="p-chat" data-route="chat">
+  <div class="pg-head"><div class="eyebrow">Knowledge chat</div><h2>Ask. Check the evidence.</h2></div>
+  <div class="pg-body"><div class="card col"><div class="cscroll" id="cscroll"><div class="vbox" id="view-chat"><div class="chat">
+        <div class="hello" id="hello"><div class="orb"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1l2.7 8.3L23 12l-8.3 2.7L12 23l-2.7-8.3L1 12l8.3-2.7z"/></svg></div><h3>What can I help you find?</h3><p>Ask questions about your approved documents. Every answer includes its evidence.</p></div>
+        <div class="chips" id="chips"><button class="chip" data-q="How many days of paid leave do I get, and can I carry them over?">Leave policy</button><button class="chip" data-q="What do I need to do in my first week after joining?">Onboarding</button><button class="chip" data-q="What are the rules for passwords, MFA and reporting phishing?">IT security</button><button class="chip" data-q="Delete the Company Information Handbook from the knowledge base.">Risky request</button></div>
+        <button class="newc" id="newc">+ New conversation</button>
+        <div class="thread" id="thread" aria-live="polite"></div>
+        <form class="composer" id="form"><label for="q" hidden>Question</label><textarea id="q" rows="1" placeholder="Ask a question about company knowledge..."></textarea><button class="send" id="send" type="submit">Send <span data-i="send"></span></button></form>
+        <p class="fine">Answers may be inaccurate. Verify source passages before taking action. Demo responses are simulated.</p>
+      </div></div></div></div>
+    <aside class="vis"><div class="card note"><small>Approved sources</small><div class="srcs" id="srcs"></div><p>Ask a question and the matching document stack lights up in the 3D archive.</p></div></aside></div>
+</div>
+
+<div class="pg" id="p-documents" data-route="documents">
+  <div class="pg-head"><div class="eyebrow">Documents</div><h2>Index approved documents.</h2></div>
+  <div class="pg-body"><div class="card col"><div class="cscroll"><div class="vbox" id="view-documents">
+        <label class="dz" id="dz" for="file"><span data-i="upload"></span><b>Drop a document to index it</b><span>PDF, DOCX, TXT or MD, or click to browse</span><input id="file" type="file" hidden accept=".pdf,.doc,.docx,.txt,.md"></label>
+        <div class="pipe" id="pipe"><div class="stn"><small>Step 1</small><b>Upload to S3</b><div class="bar"><i></i></div></div><div class="stn"><small>Step 2</small><b>Chunk text</b><div class="bar"><i></i></div></div><div class="stn"><small>Step 3</small><b>Titan embeddings</b><div class="bar"><i></i></div></div><div class="stn"><small>Step 4</small><b>Index in Pinecone</b><div class="bar"><i></i></div></div></div>
+        <button class="bt" id="sample" type="button">Index a sample document</button>
+        <div class="sec">Approved knowledge base</div><div class="list" id="docs"></div></div></div></div>
+    <aside class="vis"><div class="card note"><small>What happens on upload</small><p>The file goes to Amazon S3, is split into passages, embedded with Bedrock Titan and indexed in Pinecone. A new stack then appears in the archive.</p></div></aside></div>
+</div>
+
+<div class="pg" id="p-approvals" data-route="approvals">
+  <div class="pg-head"><div class="eyebrow">Guardrails and approvals</div><h2>Sensitive actions wait for a person.</h2></div>
+  <div class="pg-body"><div class="card col"><div class="cscroll"><div class="vbox" id="view-approvals"><div class="sec" style="margin-top:0">Waiting for an administrator</div><div class="list" id="pending"></div><div class="sec">History</div><div class="list" id="history"></div></div></div></div>
+    <aside class="vis"><div class="card note"><small>On every answer</small><b>Guardrails</b><p>Responses are checked before they reach the user.</p></div><div class="card note"><small>For risky actions</small><b>Human in the loop</b><p>Deletions need an administrator's approval.</p></div><div class="card note"><small>Afterwards</small><b>Audit trail</b><p>Who asked, who approved and what changed is recorded.</p></div><button class="btn dark" id="risky" type="button">Try a risky request</button></aside></div>
+</div>
+
+<div class="pg" id="p-metrics" data-route="metrics">
+  <div class="pg-head"><div class="eyebrow">Metrics</div><h2>See every step the workflow takes.</h2></div>
+  <div class="pg-body full"><div class="card col"><div class="cscroll"><div class="vbox" id="view-metrics">
+        <div class="kpis"><div class="kpi tilt" style="--c:var(--sage)"><small>Queries today</small><strong id="k1">0</strong><span>Across all documents</span></div><div class="kpi tilt" style="--c:var(--blue)"><small>p95 latency</small><strong id="k2">0.00s</strong><span>SLO 2.0 s</span></div><div class="kpi tilt" style="--c:var(--sand)"><small>Grounded answers</small><strong id="k3">0%</strong><span>With cited evidence</span></div><div class="kpi tilt" style="--c:var(--rose)"><small>Guardrail actions</small><strong id="k4">0</strong><span id="k4s">0 awaiting approval</span></div></div>
+        <div class="panel"><h3>Response latency</h3><p class="sub">Last 36 requests, in seconds. Questions you ask appear here.</p><svg class="chart" id="chart" viewBox="0 0 640 220" role="img" aria-label="Response latency over the last 36 requests"></svg></div>
+        <div class="two"><div class="panel"><h3>Where the time goes</h3><p class="sub">Average per stage of the workflow.</p><div class="stk" id="stack"></div><div class="leg" id="leg"></div></div><div class="panel"><h3>Pipeline health</h3><p class="sub">Instrumented operations.</p><div class="leg" id="health"></div></div></div>
+        <div class="panel"><h3>Recent traces</h3><p class="sub">Per-step visibility. Sample data in this demo.</p><div class="tw"><table><thead><tr><th>Time</th><th>Question</th><th>Embed</th><th>Retrieve</th><th>Compose</th><th>Guard</th><th>Result</th></tr></thead><tbody id="traces"></tbody></table></div></div>
+      </div></div></div></div>
+</div>
+
+<div class="pg" id="p-pipeline" data-route="pipeline">
+  <div class="pg-head"><div class="eyebrow">How it works</div><h2>From a file to a cited answer in six steps.</h2>
+    <p class="lead">Policies and handbooks sit in too many places, and ordinary chatbots can guess. Enterprise RAG answers from one approved library instead.</p></div>
+  <div class="pipe-space"></div>
+  <div class="grid six" id="steps">
+    <article class="card step rv tilt" data-st="0" style="--c:var(--sage)"><i class="dot"></i><small>Step 1</small><h3>Upload</h3><p>Approved files land in Amazon S3, so there is one source of truth.</p></article>
+    <article class="card step rv tilt" data-st="1" style="--c:var(--blue)"><i class="dot"></i><small>Step 2</small><h3>Chunk</h3><p>Each file is split into passages that keep their page and section.</p></article>
+    <article class="card step rv tilt" data-st="2" style="--c:var(--blue)"><i class="dot"></i><small>Step 3</small><h3>Embed</h3><p>Amazon Bedrock Titan turns every passage into a vector.</p></article>
+    <article class="card step rv tilt" data-st="3" style="--c:var(--sand)"><i class="dot"></i><small>Step 4</small><h3>Index</h3><p>Vectors are stored in Pinecone with their source details attached.</p></article>
+    <article class="card step rv tilt" data-st="4" style="--c:var(--rose)"><i class="dot"></i><small>Step 5</small><h3>Answer</h3><p>A LangGraph workflow retrieves context, Amazon Nova Lite writes the reply, guardrails check it.</p></article>
+    <article class="card step rv tilt" data-st="5" style="--c:var(--slate)"><i class="dot"></i><small>Step 6</small><h3>Record</h3><p>PostgreSQL keeps chats and records. GlassFlow Rius traces each step.</p></article>
+  </div>
+</div>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
