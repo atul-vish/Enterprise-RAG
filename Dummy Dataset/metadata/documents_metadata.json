@@ -1,0 +1,495 @@
+[
+  {
+    "doc_id": "CS-POL-001",
+    "title": "Customer Support SLA and Escalation Policy",
+    "version": "4.2",
+    "status": "Active",
+    "effective_date": "2026-04-01",
+    "last_reviewed": "2026-03-15",
+    "next_review": "2027-03-31",
+    "owner": "Head of Customer Success",
+    "approver": "Chief Operating Officer",
+    "department": "Customer Success",
+    "doc_type": "Policy",
+    "classification": "Internal",
+    "access_roles": [
+      "ALL_EMPLOYEES"
+    ],
+    "regions": [
+      "GLOBAL"
+    ],
+    "supersedes": "CS-POL-001 v4.1",
+    "superseded_by": null,
+    "related_docs": [
+      "SEC-POL-005"
+    ],
+    "keywords": [
+      "support SLA",
+      "P1",
+      "priority",
+      "escalation",
+      "uptime",
+      "service credit",
+      "maintenance window"
+    ],
+    "regulatory_refs": [],
+    "file": "documents/current/CS-POL-001_customer_support_sla_escalation.md",
+    "pdf": "pdf/CS-POL-001_customer_support_sla_escalation.pdf"
+  },
+  {
+    "doc_id": "FIN-POL-001",
+    "title": "Travel and Expense Policy",
+    "version": "5.1",
+    "status": "Active",
+    "effective_date": "2026-04-01",
+    "last_reviewed": "2026-03-05",
+    "next_review": "2027-03-31",
+    "owner": "Finance Controller",
+    "approver": "Chief Financial Officer",
+    "department": "Finance",
+    "doc_type": "Policy",
+    "classification": "Internal",
+    "access_roles": [
+      "ALL_EMPLOYEES"
+    ],
+    "regions": [
+      "GLOBAL"
+    ],
+    "supersedes": "FIN-POL-001 v5.0",
+    "superseded_by": null,
+    "related_docs": [
+      "FIN-POL-003",
+      "LEG-POL-002",
+      "HR-POL-003"
+    ],
+    "keywords": [
+      "travel",
+      "expenses",
+      "hotel cap",
+      "per diem",
+      "reimbursement",
+      "receipts",
+      "mileage",
+      "class of travel"
+    ],
+    "regulatory_refs": [],
+    "file": "documents/current/FIN-POL-001_travel_and_expense.md",
+    "pdf": "pdf/FIN-POL-001_travel_and_expense.pdf"
+  },
+  {
+    "doc_id": "FIN-POL-003",
+    "title": "Delegation of Authority Matrix",
+    "version": "2.0",
+    "status": "Active",
+    "effective_date": "2026-04-01",
+    "last_reviewed": "2026-03-20",
+    "next_review": "2027-03-31",
+    "owner": "Chief Financial Officer",
+    "approver": "Board of Directors",
+    "department": "Finance",
+    "doc_type": "Policy",
+    "classification": "Confidential",
+    "access_roles": [
+      "FINANCE_TEAM",
+      "MANAGERS",
+      "EXECUTIVES",
+      "BOARD",
+      "LEGAL_COMPLIANCE"
+    ],
+    "regions": [
+      "GLOBAL"
+    ],
+    "supersedes": "FIN-POL-003 v1.3",
+    "superseded_by": null,
+    "related_docs": [
+      "FIN-POL-001",
+      "LEG-POL-002"
+    ],
+    "keywords": [
+      "delegation of authority",
+      "approval limits",
+      "DoA",
+      "capital expenditure",
+      "bad debt write-off",
+      "customer discount"
+    ],
+    "regulatory_refs": [
+      "Companies Act 2013"
+    ],
+    "file": "documents/current/FIN-POL-003_delegation_of_authority_matrix.md",
+    "pdf": "pdf/FIN-POL-003_delegation_of_authority_matrix.pdf"
+  },
+  {
+    "doc_id": "HR-POL-002",
+    "title": "Leave Policy (India)",
+    "version": "4.0",
+    "status": "Active",
+    "effective_date": "2026-04-01",
+    "last_reviewed": "2026-03-10",
+    "next_review": "2027-03-31",
+    "owner": "Head of HR Operations",
+    "approver": "Chief Human Resources Officer",
+    "department": "Human Resources",
+    "doc_type": "Policy",
+    "classification": "Internal",
+    "access_roles": [
+      "ALL_EMPLOYEES"
+    ],
+    "regions": [
+      "IN"
+    ],
+    "supersedes": "HR-POL-002 v3.2",
+    "superseded_by": null,
+    "related_docs": [
+      "HR-POL-003",
+      "HR-POL-008",
+      "HR-POL-009"
+    ],
+    "keywords": [
+      "leave",
+      "privilege leave",
+      "casual leave",
+      "sick leave",
+      "maternity",
+      "paternity",
+      "marriage",
+      "bereavement",
+      "holidays"
+    ],
+    "regulatory_refs": [
+      "Maternity Benefit Act 1961",
+      "Code on Social Security 2020"
+    ],
+    "file": "documents/current/HR-POL-002_leave_policy_india.md",
+    "pdf": "pdf/HR-POL-002_leave_policy_india.pdf"
+  },
+  {
+    "doc_id": "HR-POL-003",
+    "title": "Hybrid and Remote Work Policy",
+    "version": "3.0",
+    "status": "Active",
+    "effective_date": "2026-01-01",
+    "last_reviewed": "2025-12-10",
+    "next_review": "2026-12-31",
+    "owner": "Head of HR Operations",
+    "approver": "Chief Human Resources Officer",
+    "department": "Human Resources",
+    "doc_type": "Policy",
+    "classification": "Internal",
+    "access_roles": [
+      "ALL_EMPLOYEES"
+    ],
+    "regions": [
+      "IN"
+    ],
+    "supersedes": "HR-POL-003 v2.1",
+    "superseded_by": null,
+    "related_docs": [
+      "HR-POL-002",
+      "SEC-POL-007",
+      "FIN-POL-001"
+    ],
+    "keywords": [
+      "hybrid work",
+      "office days",
+      "anchor days",
+      "work from anywhere",
+      "home office allowance",
+      "internet reimbursement"
+    ],
+    "regulatory_refs": [
+      "applicable Shops and Establishments law"
+    ],
+    "file": "documents/current/HR-POL-003_hybrid_remote_work_policy.md",
+    "pdf": "pdf/HR-POL-003_hybrid_remote_work_policy.pdf"
+  },
+  {
+    "doc_id": "HR-POL-008",
+    "title": "Separation, Exit and Full-and-Final Settlement Policy",
+    "version": "2.3",
+    "status": "Active",
+    "effective_date": "2026-04-01",
+    "last_reviewed": "2026-03-12",
+    "next_review": "2027-03-31",
+    "owner": "Head of HR Operations",
+    "approver": "Chief Human Resources Officer",
+    "department": "Human Resources",
+    "doc_type": "Policy",
+    "classification": "Internal",
+    "access_roles": [
+      "ALL_EMPLOYEES"
+    ],
+    "regions": [
+      "IN"
+    ],
+    "supersedes": "HR-POL-008 v2.2",
+    "superseded_by": null,
+    "related_docs": [
+      "HR-POL-002",
+      "SEC-POL-003",
+      "FIN-POL-004"
+    ],
+    "keywords": [
+      "resignation",
+      "notice period",
+      "buy-out",
+      "full and final settlement",
+      "exit interview",
+      "abscondment",
+      "relieving letter"
+    ],
+    "regulatory_refs": [
+      "Code on Wages 2019",
+      "Code on Social Security 2020"
+    ],
+    "file": "documents/current/HR-POL-008_separation_exit_settlement.md",
+    "pdf": "pdf/HR-POL-008_separation_exit_settlement.pdf"
+  },
+  {
+    "doc_id": "LEG-POL-002",
+    "title": "Anti-Bribery, Corruption, Gifts and Hospitality Policy",
+    "version": "3.1",
+    "status": "Active",
+    "effective_date": "2026-01-01",
+    "last_reviewed": "2025-12-05",
+    "next_review": "2026-12-31",
+    "owner": "Chief Compliance Officer",
+    "approver": "Board of Directors",
+    "department": "Legal and Compliance",
+    "doc_type": "Policy",
+    "classification": "Internal",
+    "access_roles": [
+      "ALL_EMPLOYEES"
+    ],
+    "regions": [
+      "GLOBAL"
+    ],
+    "supersedes": "LEG-POL-002 v3.0",
+    "superseded_by": null,
+    "related_docs": [
+      "FIN-POL-001",
+      "FIN-POL-003"
+    ],
+    "keywords": [
+      "gifts",
+      "hospitality",
+      "bribery",
+      "corruption",
+      "government officials",
+      "facilitation payments",
+      "gifts register"
+    ],
+    "regulatory_refs": [
+      "Prevention of Corruption Act 1988 (India)",
+      "UK Bribery Act 2010",
+      "US FCPA"
+    ],
+    "file": "documents/current/LEG-POL-002_anti_bribery_gifts_hospitality.md",
+    "pdf": "pdf/LEG-POL-002_anti_bribery_gifts_hospitality.pdf"
+  },
+  {
+    "doc_id": "SEC-POL-003",
+    "title": "Access Control and Identity Management Policy",
+    "version": "3.2",
+    "status": "Active",
+    "effective_date": "2026-03-01",
+    "last_reviewed": "2026-02-10",
+    "next_review": "2027-02-28",
+    "owner": "Chief Information Security Officer",
+    "approver": "Chief Technology Officer",
+    "department": "Information Security",
+    "doc_type": "Policy",
+    "classification": "Internal",
+    "access_roles": [
+      "ALL_EMPLOYEES"
+    ],
+    "regions": [
+      "GLOBAL"
+    ],
+    "supersedes": "SEC-POL-003 v3.1",
+    "superseded_by": null,
+    "related_docs": [
+      "HR-POL-008",
+      "SEC-POL-005",
+      "SEC-POL-007"
+    ],
+    "keywords": [
+      "password",
+      "MFA",
+      "privileged access",
+      "access review",
+      "joiner",
+      "leaver",
+      "dormant account"
+    ],
+    "regulatory_refs": [
+      "ISO/IEC 27001:2022 Annex A 5.15 to 5.18",
+      8.2,
+      8.5
+    ],
+    "file": "documents/current/SEC-POL-003_access_control_identity_management.md",
+    "pdf": "pdf/SEC-POL-003_access_control_identity_management.pdf"
+  },
+  {
+    "doc_id": "SEC-POL-005",
+    "title": "Incident Response and Breach Notification Policy",
+    "version": "4.0",
+    "status": "Active",
+    "effective_date": "2026-05-01",
+    "last_reviewed": "2026-04-15",
+    "next_review": "2027-04-30",
+    "owner": "Chief Information Security Officer",
+    "approver": "Chief Executive Officer",
+    "department": "Information Security",
+    "doc_type": "Policy",
+    "classification": "Confidential",
+    "access_roles": [
+      "SECURITY_TEAM",
+      "IT_OPS",
+      "MANAGERS",
+      "EXECUTIVES",
+      "LEGAL_COMPLIANCE"
+    ],
+    "regions": [
+      "GLOBAL"
+    ],
+    "supersedes": "SEC-POL-005 v3.4",
+    "superseded_by": null,
+    "related_docs": [
+      "SEC-POL-003",
+      "SEC-POL-006",
+      "PRV-POL-001"
+    ],
+    "keywords": [
+      "security incident",
+      "severity",
+      "SEV1",
+      "breach notification",
+      "GDPR 72 hours",
+      "CERT-In",
+      "DPO",
+      "post-incident review"
+    ],
+    "regulatory_refs": [
+      "GDPR Art. 33",
+      "UK GDPR",
+      "DPDP Act 2023",
+      "CERT-In Directions 2022"
+    ],
+    "file": "documents/current/SEC-POL-005_incident_response_breach_notification.md",
+    "pdf": "pdf/SEC-POL-005_incident_response_breach_notification.pdf"
+  },
+  {
+    "doc_id": "SEC-POL-007",
+    "title": "Generative AI and LLM Acceptable Use Policy",
+    "version": "2.0",
+    "status": "Active",
+    "effective_date": "2025-10-01",
+    "last_reviewed": "2025-09-20",
+    "next_review": "2026-09-30",
+    "owner": "Chief Information Security Officer",
+    "approver": "Chief Executive Officer",
+    "department": "Information Security",
+    "doc_type": "Policy",
+    "classification": "Internal",
+    "access_roles": [
+      "ALL_EMPLOYEES"
+    ],
+    "regions": [
+      "GLOBAL"
+    ],
+    "supersedes": "SEC-POL-007 v1.0",
+    "superseded_by": null,
+    "related_docs": [
+      "SEC-POL-005",
+      "HR-POL-003"
+    ],
+    "keywords": [
+      "generative AI",
+      "LLM",
+      "MeridianGPT",
+      "approved tools register",
+      "data classification",
+      "human review",
+      "AI governance committee"
+    ],
+    "regulatory_refs": [
+      "DPDP Act 2023",
+      "GDPR",
+      "EU AI Act"
+    ],
+    "file": "documents/current/SEC-POL-007_generative_ai_llm_acceptable_use.md",
+    "pdf": "pdf/SEC-POL-007_generative_ai_llm_acceptable_use.pdf"
+  },
+  {
+    "doc_id": "HR-POL-003",
+    "title": "Hybrid and Remote Work Policy",
+    "version": "2.1",
+    "status": "Superseded",
+    "effective_date": "2023-07-01",
+    "last_reviewed": "2025-06-20",
+    "next_review": "2025-12-31",
+    "owner": "Head of HR Operations",
+    "approver": "Chief Human Resources Officer",
+    "department": "Human Resources",
+    "doc_type": "Policy",
+    "classification": "Internal",
+    "access_roles": [
+      "ALL_EMPLOYEES"
+    ],
+    "regions": [
+      "IN"
+    ],
+    "supersedes": "HR-POL-003 v2.0",
+    "superseded_by": "HR-POL-003 v3.0",
+    "related_docs": [
+      "HR-POL-002",
+      "FIN-POL-001"
+    ],
+    "keywords": [
+      "hybrid work",
+      "office days",
+      "work from anywhere",
+      "home office allowance"
+    ],
+    "regulatory_refs": [
+      "applicable Shops and Establishments law"
+    ],
+    "file": "documents/superseded/HR-POL-003_v2.1_hybrid_remote_work_policy_SUPERSEDED.md",
+    "pdf": "pdf/HR-POL-003_v2.1_hybrid_remote_work_policy_SUPERSEDED.pdf"
+  },
+  {
+    "doc_id": "SEC-POL-007",
+    "title": "Generative AI Interim Guidance",
+    "version": "1.0",
+    "status": "Superseded",
+    "effective_date": "2024-04-15",
+    "last_reviewed": "2024-10-01",
+    "next_review": "2025-04-14",
+    "owner": "Chief Information Security Officer",
+    "approver": "Chief Executive Officer",
+    "department": "Information Security",
+    "doc_type": "Policy",
+    "classification": "Internal",
+    "access_roles": [
+      "ALL_EMPLOYEES"
+    ],
+    "regions": [
+      "GLOBAL"
+    ],
+    "supersedes": null,
+    "superseded_by": "SEC-POL-007 v2.0",
+    "related_docs": [
+      "SEC-POL-005"
+    ],
+    "keywords": [
+      "generative AI",
+      "interim guidance",
+      "public AI tools",
+      "manager approval"
+    ],
+    "regulatory_refs": [],
+    "file": "documents/superseded/SEC-POL-007_v1.0_generative_ai_interim_guidance_SUPERSEDED.md",
+    "pdf": "pdf/SEC-POL-007_v1.0_generative_ai_interim_guidance_SUPERSEDED.pdf"
+  }
+]
