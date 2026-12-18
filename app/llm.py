@@ -1,4 +1,4 @@
-﻿import json
+import json
 from functools import lru_cache
 
 from groq import Groq
@@ -112,9 +112,10 @@ def answer(question, evidence, history=None):
                 },
             },
         },
-        reasoning_format="hidden",
+        include_reasoning=False,
+        reasoning_effort="low",
         temperature=0.1,
-        max_completion_tokens=750,
+        max_completion_tokens=2048,
     )
 
     content = response.choices[0].message.content
