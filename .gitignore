@@ -226,3 +226,7 @@ __marimo__/
 rag-postgrel.session.sql
 test/
 config_test.py
+llm.py.backup
+graph.py.backup
+app.js.backup
+config_test.py

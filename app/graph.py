@@ -32,6 +32,8 @@ class State(TypedDict, total=False):
     principal: Any
     passages: list
     answer: str
+    evidence_status: str
+    citations: list
     sources: list
     status: str
     history: list
@@ -108,7 +110,6 @@ def detect_retrieval_mode(question: str) -> str:
 @trace("guard")
 def guard(s):
     return {"question": check_input(s["question"])}
-
 
 
 def extract_reference_date(question: str):
@@ -211,9 +212,7 @@ def filter_versions_as_of(hits, reference_date):
             continue
 
         try:
-            effective_date = date.fromisoformat(
-                str(effective_value)[:10]
-            )
+            effective_date = date.fromisoformat(str(effective_value)[:10])
         except (ValueError, TypeError):
             continue
 
@@ -225,11 +224,7 @@ def filter_versions_as_of(hits, reference_date):
 
     for hit, effective_date in eligible:
         metadata = hit.get("metadata", {})
-        document_id = (
-            metadata.get("document_id")
-            or metadata.get("doc_id")
-            or hit["id"]
-        )
+        document_id = metadata.get("document_id") or metadata.get("doc_id") or hit["id"]
 
         if (
             document_id not in latest_dates
@@ -241,7 +236,8 @@ def filter_versions_as_of(hits, reference_date):
     return [
         hit
         for hit, effective_date in eligible
-        if effective_date == latest_dates.get(
+        if effective_date
+        == latest_dates.get(
             hit.get("metadata", {}).get("document_id")
             or hit.get("metadata", {}).get("doc_id")
             or hit["id"]
@@ -377,13 +373,8 @@ def retrieve(s):
                 before_count = len(hits)
                 hits = filter_versions_as_of(hits, reference_date)
 
-                print(
-                    f"[RAG] Historical reference date: {reference_date}"
-                )
-                print(
-                    f"[RAG] Date-filtered chunks: "
-                    f"{before_count} -> {len(hits)}"
-                )
+                print(f"[RAG] Historical reference date: {reference_date}")
+                print(f"[RAG] Date-filtered chunks: " f"{before_count} -> {len(hits)}")
 
     print(f"[RAG] Retrieval mode: {retrieval_mode}")
     print(f"[RAG] Candidate chunks after filtering: {len(hits)}")
@@ -476,12 +467,16 @@ def generate(s):
 
     evidence = "\n\n---\n\n".join(evidence_blocks)
 
+    result = answer(
+        s["question"],
+        evidence,
+        s.get("history", []),
+    )
+
     return {
-        "answer": answer(
-            s["question"],
-            evidence,
-            s.get("history", []),
-        ),
+        "answer": result["answer"],
+        "evidence_status": result["evidence_status"],
+        "citations": result["citations"],
         "status": "answered",
     }
 
@@ -494,7 +489,59 @@ def generate(s):
 @trace("validate")
 def validate(s):
 
-    return {"answer": check_output(s["answer"])}
+    original_answer = s["answer"]
+    validated_answer = check_output(original_answer)
+
+    if validated_answer != original_answer:
+        return {
+            "answer": validated_answer,
+            "citations": [],
+            "sources": [],
+            "status": "guardrail_blocked",
+        }
+
+    citations = s.get("citations", [])
+    sources = s.get("sources", [])
+
+    valid_indices = {
+        source["index"]
+        for source in sources
+        if isinstance(source.get("index"), int)
+        and not isinstance(source.get("index"), bool)
+    }
+
+    cited_indices = set(citations)
+
+    # Reject the entire citation set if any index is invalid.
+    invalid_indices = cited_indices - valid_indices
+
+    if invalid_indices:
+        return {
+            "answer": validated_answer,
+            "citations": [],
+            "sources": [],
+            "status": "unverified",
+        }
+
+    filtered_sources = [
+        source for source in sources if source["index"] in cited_indices
+    ]
+
+    if s.get("evidence_status") == "insufficient_evidence":
+        status = "insufficient_evidence"
+
+    elif s.get("evidence_status") == "supported" and cited_indices:
+        status = "answered"
+
+    else:
+        status = "unverified"
+
+    return {
+        "answer": validated_answer,
+        "citations": sorted(cited_indices),
+        "sources": filtered_sources,
+        "status": status,
+    }
 
 
 # ============================================================
@@ -555,6 +602,7 @@ def chat(p, question, history=None):
 
     return {
         "answer": r["answer"],
+        "citations": r.get("citations", []),
         "sources": r.get("sources", []),
         "status": r.get("status", "answered"),
     }

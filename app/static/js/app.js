@@ -24,7 +24,8 @@ const KB=[
  {keys:['security','password','mfa','phish','vpn','device'],docs:['itsec'],text:"Multi-factor authentication is required on every work account. Use the approved password manager, keep disk encryption on, and report suspected phishing to the security desk within one hour. Personal devices must be enrolled in device management before they reach internal systems.",ev:[{doc:'itsec',sec:'§2.3 Authentication',pg:6,score:.95,txt:'MFA is mandatory on all work accounts; passwords live in the approved manager.'},{doc:'itsec',sec:'§5.1 Incident reporting',pg:12,score:.89,txt:'Report suspected phishing to the security desk within one hour.'},{doc:'itsec',sec:'§4.4 Personal devices',pg:10,score:.82,txt:'Personal devices need device-management enrolment before network access.'}]},
  {keys:['expense','travel','reimburse','flight','hotel'],docs:['expense'],text:"Submit expenses within 30 days with receipts attached. Flights over 6 hours may be booked in premium economy with manager approval, and meal limits depend on the city tier.",ev:[{doc:'expense',sec:'§1.4 Deadlines',pg:2,score:.92,txt:'Claims must be filed within 30 days and include receipts.'},{doc:'expense',sec:'§3.2 Air travel',pg:5,score:.85,txt:'Flights over 6 hours may use premium economy with approval.'}]},
  {keys:['remote','wfh','work from home','hybrid','office'],docs:['remote'],text:"The default is up to 3 remote days per week, with core hours from 11:00 to 16:00 local time. Teams can agree a different pattern with their lead.",ev:[{doc:'remote',sec:'§2.1 Default pattern',pg:3,score:.9,txt:'Up to three remote days per week unless the team agrees otherwise.'},{doc:'remote',sec:'§2.3 Core hours',pg:3,score:.84,txt:'Core collaboration hours are 11:00 to 16:00 local time.'}]}];
-let approvals=[{id:'a0',title:'Re-index IT Security Policy v4.1',status:'Approved',by:'Admin',when:'2 h ago',docId:null}];
+let approvals=[];
+let approvalsLoading=false;
 const traces=[];let latency=Array.from({length:36},(_,i)=>+(1.1+Math.sin(i/3)*.25+rand(0,.45)).toFixed(2));
 const M={queries:1284,blocks:17,embed:84,retr:62,comp:640,guard:38};
 
@@ -42,7 +43,7 @@ const ROUTES=['home','chat','documents','approvals','metrics','pipeline'];let cu
 function placeInd(el,ind){if(!el)return;ind.style.width=el.offsetWidth+'px';ind.style.height=el.offsetHeight+'px';ind.style.transform=`translate(${el.offsetLeft}px,${el.offsetTop}px)`}
 function updatePills(){let act=null;$$('.pill').forEach(p=>{const on=p.dataset.go===cur;p.classList.toggle('on',on);if(on)act=p});const ind=$('#pillind');ind.style.opacity=act?1:0;if(act)placeInd(act,ind)}
 function route(name){if(!ROUTES.includes(name))name='home';cur=name;$$('.pg').forEach(p=>p.classList.toggle('on',p.dataset.route===name));updatePills();window.GL&&GL.setRoute(ROUTES.indexOf(name));
-  $$('.pg.on .cscroll').forEach(e=>e.scrollTop=0);if(name==='metrics')renderMetrics(true);if(name==='approvals')renderApprovals();if(name==='documents')renderDocs()}
+  $$('.pg.on .cscroll').forEach(e=>e.scrollTop=0);if(name==='metrics')renderMetrics(true);if(name==='approvals')loadApprovals();if(name==='documents')renderDocs()}
 const tab=v=>{location.hash=v};
 $$('[data-go]').forEach(b=>b.addEventListener('click',()=>{if(location.hash.slice(1)===b.dataset.go)route(b.dataset.go);else location.hash=b.dataset.go}));
 addEventListener('hashchange',()=>route(location.hash.slice(1)));addEventListener('resize',updatePills);
@@ -50,46 +51,219 @@ function renderSources(){const e=$('#srcs');if(e)e.innerHTML=docs.map(d=>`<span 
 
 /* ---------- chat ---------- */
 const thread=$('#thread'),q=$('#q'),send=$('#send');
-q.addEventListener('input',()=>{q.style.height='44px';q.style.height=Math.min(q.scrollHeight,120)+'px'});
-q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#form').requestSubmit()}});
-$('#form').addEventListener('submit',e=>{e.preventDefault();const v=q.value.trim();if(v&&!send.disabled){q.value='';q.style.height='44px';ask(v)}});
-$$('.chip').forEach(c=>c.addEventListener('click',()=>{if(!send.disabled)ask(c.dataset.q)}));
-$('#newc').addEventListener('click',()=>{thread.innerHTML='';$('#hello').style.display='';$('#chips').style.display=''});
-$('#risky').addEventListener('click',()=>{location.hash='chat';setTimeout(()=>{if(!send.disabled)ask('Delete the Company Information Handbook from the knowledge base.')},800)});
-function classify(text){const l=text.toLowerCase();
-  if(/(delete|remove|purge|wipe|erase)/.test(l)&&/(handbook|policy|guide|guidelines|document|knowledge)/.test(l)){const d=docs.find(d=>d.keys.some(k=>l.includes(k)))||(/handbook|knowledge base/.test(l)?docs.find(d=>d.id==='handbook'):null);return{type:'sensitive',doc:d}}
-  const k=KB.find(k=>k.keys.some(w=>l.includes(w))&&k.docs.some(id=>docs.some(d=>d.id===id)));return k?{type:'answer',k}:{type:'none'}}
-async function askBackend(text){const c=classify(text),ms={embed:Math.round(rand(60,115)),retrieve:Math.round(rand(45,95)),compose:Math.round(rand(520,920)),guard:Math.round(rand(24,62))};
-  if(c.type==='answer')return{type:'answer',text:c.k.text,docIds:c.k.docs,evidence:c.k.ev.filter(e=>docs.some(d=>d.id===e.doc)),ms};
-  if(c.type==='sensitive')return{type:'sensitive',doc:c.doc,ms:{embed:ms.embed,retrieve:0,compose:0,guard:ms.guard}};
-  return{type:'none',ms:{...ms,compose:0}}}
+let conversationId=null;
+
+q.addEventListener('input',()=>{
+  q.style.height='44px';
+  q.style.height=Math.min(q.scrollHeight,120)+'px';
+});
+
+q.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){
+    e.preventDefault();
+    $('#form').requestSubmit();
+  }
+});
+
+$('#form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const v=q.value.trim();
+  if(v&&!send.disabled){
+    q.value='';
+    q.style.height='44px';
+    ask(v);
+  }
+});
+
+$$('.chip').forEach(c=>c.addEventListener('click',()=>{
+  if(!send.disabled)ask(c.dataset.q);
+}));
+
+$('#newc').addEventListener('click',()=>{
+  conversationId=null;
+  thread.innerHTML='';
+  $('#hello').style.display='';
+  $('#chips').style.display='';
+});
+
+$('#risky').addEventListener('click',()=>{
+  location.hash='chat';
+  setTimeout(()=>{
+    if(!send.disabled)
+      ask('Delete the Company Information Handbook from the knowledge base.');
+  },800);
+});
+
+function safeText(value){
+  return esc(String(value??''));
+}
+
+function renderCitationCards(sources){
+  if(!Array.isArray(sources)||!sources.length)return null;
+
+  const container=document.createElement('div');
+  container.className='ev';
+
+  container.innerHTML=sources.map((source,index)=>{
+    const pages=Array.isArray(source.pages)&&source.pages.length
+      ?source.pages.join(', ')
+      :'Not specified';
+
+    const status=String(source.status||'Unknown');
+    const statusClass=status.toLowerCase()==='active'?'ok':'warn';
+
+    return `
+      <div class="evc" style="animation-delay:${index*.12}s">
+        <header>
+          <span>${safeText(source.title||source.document_id||'Source document')}</span>
+          <span>v${safeText(source.version||'N/A')}</span>
+        </header>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:7px 0">
+          <span class="tag ${statusClass}">${safeText(status)}</span>
+          <span class="tag">${safeText(source.classification||'Unclassified')}</span>
+        </div>
+        <p>Effective: ${safeText(source.effective_date||'Not specified')}</p>
+        <p>Pages: ${safeText(pages)}</p>
+        <details>
+          <summary>View retrieved evidence</summary>
+          <p>${safeText(source.excerpt||'No excerpt available.')}</p>
+        </details>
+      </div>`;
+  }).join('');
+
+  return container;
+}
+
 async function ask(text){
-  $('#hello').style.display='none';$('#chips').style.display='none';send.disabled=true;
-  const u=document.createElement('div');u.className='msg user';u.textContent=text;thread.append(u);
-  const b=document.createElement('div');b.className='msg bot';b.innerHTML='<div class="steps"></div><p class="text"></p>';thread.append(b);
-  fly($('.composer'),'#12b5a6');const stepsEl=$('.steps',b),textEl=$('.text',b),wb=$('#cscroll');wb.scrollTop=wb.scrollHeight;
-  const res=await askBackend(text),names=res.type==='sensitive'?['Understand intent','Policy check','Route to approval']:['Embed (Titan)','Retrieve (Pinecone)','Compose (Nova Lite)','Guardrails'];
-  stepsEl.innerHTML=names.map(n=>`<span class="stp"><i></i>${n}</span>`).join('');const st=$$('.stp',stepsEl);
-  for(let i=0;i<st.length;i++){st[i].classList.add('active');
-    if(i===1&&res.type==='answer')window.GL&&GL.pulse(res.docIds,'#12b5a6');
-    if(i===1&&res.type==='none')window.GL&&GL.pulse([],'#ff7a3d');
-    if(res.type==='sensitive'&&i===2){st[i].className='stp hitl';window.GL&&GL.pulse(res.doc?[res.doc.id]:[],'#ff4f6d');await sleep(420);continue}
-    await sleep(reduce?60:i===2?520:360);st[i].className='stp done'}
-  let status='Grounded',out;
-  if(res.type==='answer')out=res.text;
-  else if(res.type==='none'){out="I couldn't find this in the approved documents, so I won't guess. Try rephrasing, or ask an administrator to upload the relevant policy.";status='No evidence';M.blocks++}
-  else{status='Pending approval';M.blocks++;
-    if(!res.doc)out="I couldn't tell which document you mean, and removing knowledge always needs an administrator. Name the document and I'll raise the request.";
-    else if(approvals.some(a=>a.docId===res.doc.id&&a.status==='Pending'))out=`There is already a pending request to remove "${res.doc.name}". Open the Approvals tab to review it.`;
-    else{approvals.unshift({id:'a'+Date.now(),title:`Delete "${res.doc.name}" from the knowledge base`,status:'Pending',by:'Knowledge chat',when:'just now',docId:res.doc.id});updateBadge();out='This request requires administrator approval before any action. Open the Approvals tab to review it.'}}
-  await stream(textEl,out,wb);
-  if(res.type==='answer'&&res.evidence.length){const ev=document.createElement('div');ev.className='ev';ev.innerHTML=res.evidence.map((e,i)=>`<div class="evc" style="animation-delay:${i*.12}s"><header><span>${esc(dn(e.doc))}</span><span>p.${e.pg} · ${e.score.toFixed(2)}</span></header><b>${esc(e.sec)}</b><p>${esc(e.txt)}</p><div class="score"><i style="width:${e.score*100}%"></i></div></div>`).join('');b.append(ev)}
-  if(res.type==='sensitive'&&res.doc){const h=document.createElement('div');h.className='hbox';h.innerHTML='<button class="bt go" type="button">Review approval request →</button><span class="tag warn">Human in the loop</span>';$('button',h).onclick=()=>tab('approvals');b.append(h)}
-  const total=Object.values(res.ms).reduce((a,c)=>a+c,0),tr=document.createElement('div');tr.className='trace';tr.innerHTML=`<span>total <b>${(total/1000).toFixed(2)}s</b></span><span>embed <b>${res.ms.embed}ms</b></span><span>retrieve <b>${res.ms.retrieve}ms</b></span><span>compose <b>${res.ms.compose}ms</b></span><span>guardrails <b>${res.ms.guard}ms</b></span>`;b.append(tr);
-  M.queries++;latency.push(+(total/1000).toFixed(2));latency.shift();window.GL&&GL.setLatency(latency);
-  traces.unshift({t:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}),q:text,ms:res.ms,status});if(traces.length>8)traces.pop();
-  wb.scrollTop=wb.scrollHeight;send.disabled=false}
-async function stream(el,text,wb){const w=text.split(' ');for(let i=0;i<w.length;i++){el.textContent+=(i?' ':'')+w[i];wb.scrollTop=wb.scrollHeight;if(!reduce)await sleep(24)}if(reduce)el.textContent=text}
+  $('#hello').style.display='none';
+  $('#chips').style.display='none';
+  send.disabled=true;
+
+  const u=document.createElement('div');
+  u.className='msg user';
+  u.textContent=text;
+  thread.append(u);
+
+  const b=document.createElement('div');
+  b.className='msg bot';
+  b.innerHTML='<div class="steps"></div><p class="text"></p>';
+  thread.append(b);
+
+  fly($('.composer'),'#12b5a6');
+
+  const stepsEl=$('.steps',b);
+  const textEl=$('.text',b);
+  const wb=$('#cscroll');
+
+  stepsEl.innerHTML=
+    '<span class="stp active"><i></i>Contacting Enterprise RAG API</span>';
+
+  wb.scrollTop=wb.scrollHeight;
+  const started=performance.now();
+
+  try{
+    const response=await fetch('/api/chat',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        question:text,
+        conversation_id:conversationId
+      })
+    });
+
+    let result;
+
+    try{
+      result=await response.json();
+    }catch{
+      throw new Error(`Server returned an unreadable response (HTTP ${response.status}).`);
+    }
+
+    if(!response.ok){
+      const detail=typeof result.detail==='string'
+        ?result.detail
+        :`Request failed with HTTP ${response.status}.`;
+      throw new Error(detail);
+    }
+
+    if(result.conversation_id){
+      conversationId=result.conversation_id;
+    }
+
+    const status=result.status||'answered';
+    let label='Response received';
+
+    if(status==='pending_approval')label='Pending administrator approval';
+    else if(status==='guardrail_blocked')label='Blocked by guardrails';
+    else if(status==='no_evidence')label='No supporting evidence';
+    else if(status==='insufficient_evidence')label='Insufficient evidence';
+
+    stepsEl.innerHTML=
+      `<span class="stp done"><i></i>${label}</span>`;
+
+    const answer=String(result.answer||'The backend returned no answer.');
+
+    await stream(textEl,answer,wb);
+
+    const citations=renderCitationCards(result.sources);
+    if(citations)b.append(citations);
+
+    if(status==='pending_approval'){
+      const approval=document.createElement('div');
+      approval.className='hbox';
+      approval.innerHTML=
+        '<button class="bt go" type="button">Review approval request ?</button>'+
+        '<span class="tag warn">Human in the loop</span>';
+
+      $('button',approval).addEventListener('click',()=>tab('approvals'));
+      b.append(approval);
+    }
+
+    const elapsed=((performance.now()-started)/1000).toFixed(2);
+    const trace=document.createElement('div');
+    trace.className='trace';
+    trace.textContent=`${label} ? Request completed in ${elapsed}s`;
+    b.append(trace);
+
+  }catch(error){
+    $('.stp',stepsEl).className='stp hitl';
+
+    textEl.textContent=
+      error.message==='Failed to fetch'
+        ?'Unable to reach the Enterprise RAG backend. Check that FastAPI is running and try again.'
+        :`Request failed: ${error.message}`;
+
+    const trace=document.createElement('div');
+    trace.className='trace';
+    trace.textContent='Backend request unsuccessful';
+    b.append(trace);
+
+  }finally{
+    wb.scrollTop=wb.scrollHeight;
+    send.disabled=false;
+  }
+}
+
+function renderMarkdown(value){
+  return esc(String(value??''))
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/`([^`\n]+)`/g,'<code>$1</code>')
+    .replace(/\n/g,'<br>');
+}
+
+async function stream(el,text,wb){
+  const words=String(text??'').split(' ');
+  let current='';
+
+  for(let i=0;i<words.length;i++){
+    current+=(i?' ':'')+words[i];
+    el.innerHTML=renderMarkdown(current);
+    wb.scrollTop=wb.scrollHeight;
+    if(!reduce)await sleep(24);
+  }
+
+  el.innerHTML=renderMarkdown(text);
+}
 
 /* ---------- documents ---------- */
 const pend=id=>approvals.some(a=>a.docId===id&&a.status==='Pending');
@@ -107,19 +281,213 @@ const dz=$('#dz');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{
 dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)ingest(f.name)});
 
 /* ---------- approvals ---------- */
-function updateBadge(){const n=approvals.filter(a=>a.status==='Pending').length,b=$('#badge');if(b){b.textContent=n;b.classList.toggle('on',n>0)}const b2=$('#badge2');b2.textContent=n;b2.classList.toggle('on',n>0);window.GL&&GL.setPending(n)}
-function renderApprovals(){const pe=approvals.filter(a=>a.status==='Pending'),hi=approvals.filter(a=>a.status!=='Pending');
-  $('#pending').innerHTML=pe.map(a=>{const d=docs.find(x=>x.id===a.docId);return`<article class="appr" data-id="${a.id}"><div style="display:flex;gap:10px;flex-wrap:wrap"><span class="tag bad">High risk</span><span class="tag warn">Awaiting admin</span></div><h4>${esc(a.title)}</h4><div class="meta"><span>Requested by <b>${esc(a.by)}</b></span><span><b>${a.when}</b></span>${d?`<span>Impact <b>${d.chunks} chunks · ${d.pages} pages</b> leave the Pinecone index</span>`:''}</div><div class="actions"><button class="bt danger" data-act="ok" type="button">Approve deletion</button><button class="bt" data-act="no" type="button">Reject</button></div></article>`}).join('')||'<div class="empty">Nothing is waiting. Sensitive requests from chat will appear here for review.</div>';
-  $('#history').innerHTML=hi.map(a=>`<div class="drow"><span class="sw" style="background:${a.status==='Approved'?'var(--sage)':'var(--bad)'}"></span><div><h4>${esc(a.title)}</h4><p>${esc(a.by)} · ${a.when}</p></div><span class="tag ${a.status==='Approved'?'ok':'bad'}">${a.status}</span><span></span></div>`).join('');
-  $$('[data-act]').forEach(b=>b.onclick=()=>{const card=b.closest('.appr'),a=approvals.find(x=>x.id===card.dataset.id);
-    if(b.dataset.act==='ok'&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirm: delete permanently';return}
-    if(b.dataset.act==='ok'){a.status='Approved';a.when='just now';const d=docs.find(x=>x.id===a.docId);fly(card,'#ff4f6d',()=>{if(d&&window.GL)GL.removeDoc(d.id)});if(d)docs=docs.filter(x=>x.id!==d.id);toast('Deleted. An audit entry was written.')}
-    else{a.status='Rejected';a.when='just now';toast('Request rejected. Nothing was changed.')}
-    updateBadge();renderApprovals()})}
+
+function updateBadge(){
+  const n=approvals.filter(a=>a.status==='pending').length;
+
+  const b=$('#badge');
+  if(b){
+    b.textContent=n;
+    b.classList.toggle('on',n>0);
+  }
+
+  const b2=$('#badge2');
+  if(b2){
+    b2.textContent=n;
+    b2.classList.toggle('on',n>0);
+  }
+
+  window.GL&&GL.setPending(n);
+}
+
+function approvalDate(value){
+  if(!value)return 'Date unavailable';
+
+  const date=new Date(value);
+
+  return Number.isNaN(date.getTime())
+    ?String(value)
+    :date.toLocaleString();
+}
+
+async function loadApprovals(){
+  if(approvalsLoading)return;
+
+  approvalsLoading=true;
+
+  $('#pending').innerHTML=
+    '<div class="empty">Loading approval requests...</div>';
+
+  try{
+    const response=await fetch('/api/approvals');
+
+    const result=await response.json();
+
+    if(!response.ok){
+      throw new Error(
+        typeof result.detail==='string'
+          ?result.detail
+          :`Unable to load approvals (HTTP ${response.status}).`
+      );
+    }
+
+    approvals=Array.isArray(result.approvals)
+      ?result.approvals
+      :[];
+
+    updateBadge();
+    renderApprovals();
+
+  }catch(error){
+    $('#pending').innerHTML=
+      `<div class="empty">${esc(String(error.message))}</div>`;
+
+    $('#history').innerHTML='';
+
+    toast(error.message);
+
+  }finally{
+    approvalsLoading=false;
+  }
+}
+
+function renderApprovals(){
+
+  const pending=approvals.filter(a=>a.status==='pending');
+
+  const history=approvals.filter(a=>a.status!=='pending');
+
+  $('#pending').innerHTML=pending.map(a=>`
+    <article class="appr" data-id="${esc(String(a.id))}">
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <span class="tag bad">Sensitive request</span>
+        <span class="tag warn">Awaiting admin</span>
+      </div>
+
+      <h4>${esc(String(a.question||'No request details available'))}</h4>
+
+      <div class="meta">
+        <span>Requested by <b>${esc(String(a.requester||'Unknown'))}</b></span>
+        <span>Submitted <b>${esc(approvalDate(a.created_at))}</b></span>
+      </div>
+
+      <div class="actions">
+        <button class="bt danger" data-act="approve" type="button">
+          Approve
+        </button>
+
+        <button class="bt" data-act="reject" type="button">
+          Reject
+        </button>
+      </div>
+
+    </article>
+  `).join('')||
+    '<div class="empty">Nothing is waiting. Sensitive requests from chat will appear here for review.</div>';
+
+  $('#history').innerHTML=history.map(a=>{
+
+    const approved=a.status==='approved';
+
+    return `
+      <div class="drow">
+
+        <span class="sw" style="background:${approved?'var(--sage)':'var(--bad)'}"></span>
+
+        <div>
+          <h4>${esc(String(a.question||'Approval request'))}</h4>
+          <p>
+            Requested by ${esc(String(a.requester||'Unknown'))}
+            · ${esc(approvalDate(a.created_at))}
+          </p>
+          <p>
+            Reviewed by ${esc(String(a.reviewer||'Unknown'))}
+            · ${esc(approvalDate(a.reviewed_at))}
+          </p>
+        </div>
+
+        <span class="tag ${approved?'ok':'bad'}">
+          ${esc(String(a.status))}
+        </span>
+
+        <span></span>
+
+      </div>
+    `;
+  }).join('')||
+    '<div class="empty">No approval history yet.</div>';
+
+  $$('[data-act]').forEach(button=>{
+
+    button.onclick=async()=>{
+
+      const card=button.closest('.appr');
+
+      const approvalId=card.dataset.id;
+
+      const approve=button.dataset.act==='approve';
+
+      const action=approve?'approve':'reject';
+
+      if(!confirm(`Are you sure you want to ${action} this request?`)){
+        return;
+      }
+
+      const buttons=$$('button',card);
+
+      buttons.forEach(b=>b.disabled=true);
+
+      button.textContent='Processing...';
+
+      try{
+
+        const response=await fetch(
+          `/api/approvals/${encodeURIComponent(approvalId)}/decision`,
+          {
+            method:'POST',
+            headers:{
+              'Content-Type':'application/json'
+            },
+            body:JSON.stringify({approve})
+          }
+        );
+
+        const result=await response.json();
+
+        if(!response.ok){
+          throw new Error(
+            typeof result.detail==='string'
+              ?result.detail
+              :`Decision failed (HTTP ${response.status}).`
+          );
+        }
+
+        await loadApprovals();
+
+        toast(
+          `Decision recorded: ${result.status}. Requested action was not executed.`
+        );
+
+      }catch(error){
+
+        buttons.forEach(b=>b.disabled=false);
+
+        button.textContent=approve?'Approve':'Reject';
+
+        toast(error.message);
+
+      }
+    };
+
+  });
+
+  updateBadge();
+}
 
 /* ---------- metrics ---------- */
 function count(el,to,fmt){const t0=performance.now(),d=reduce?1:900;(function f(n){const p=Math.min((n-t0)/d,1),e=1-Math.pow(1-p,3);el.textContent=fmt(to*e);if(p<1)requestAnimationFrame(f)})(t0)}
-function renderMetrics(first){const p95=[...latency].sort((a,b)=>a-b)[Math.floor(latency.length*.95)-1]||1.8,pe=approvals.filter(a=>a.status==='Pending').length;
+function renderMetrics(first){const p95=[...latency].sort((a,b)=>a-b)[Math.floor(latency.length*.95)-1]||1.8,pe=approvals.filter(a=>a.status==='pending').length;
   if(first){count($('#k1'),M.queries,v=>Math.round(v).toLocaleString());count($('#k2'),p95,v=>v.toFixed(2)+'s');count($('#k3'),96.4,v=>v.toFixed(1)+'%');count($('#k4'),M.blocks,v=>Math.round(v))}
   else{$('#k1').textContent=M.queries.toLocaleString();$('#k2').textContent=p95.toFixed(2)+'s';$('#k4').textContent=M.blocks}
   $('#k4s').textContent=pe+' awaiting approval';
@@ -241,5 +609,8 @@ setInterval(()=>{if(document.hidden)return;latency.push(+(1.0+rand(0,.9)+(Math.r
 })();
 
 /* ---------- start ---------- */
-updateBadge();renderDocs();renderApprovals();renderMetrics(false);
+updateBadge();
+renderDocs();
+loadApprovals();
+renderMetrics(false);
 route(location.hash.slice(1)||'home');
