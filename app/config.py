@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     min_relevance: float = 0.25
     hitl_enabled: bool = True
     memory_turns: int = 6
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
 
 
 @lru_cache

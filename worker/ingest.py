@@ -3,7 +3,8 @@ import logging
 from pathlib import Path
 from docx import Document
 from pypdf import PdfReader
-from app.aws import client, embed
+from app.aws import client
+from app.embeddings import embed_documents
 from app.vector import upsert
 from app.config import settings
 from app.db import connection, audit
@@ -28,6 +29,10 @@ def parse(blob: bytes, suffix: str):
 
 
 def chunks(text, size=1200, overlap=180):
+    if size <= 0:
+        raise ValueError("Chunk size must be greater than zero")
+    if overlap < 0 or overlap >= size:
+        raise ValueError("Chunk overlap must be non-negative and smaller than chunk size")
     text = " ".join(text.split())
     pos = 0
     while pos < len(text):
@@ -64,12 +69,18 @@ def process_s3_key(key):
         parts = [(page, part) for page, text in pages for part in chunks(text)]
         if not parts:
             raise ValueError("No extractable text; scanned PDFs need Textract OCR")
+        texts = [part for _, part in parts]
+        embeddings = embed_documents(texts)
+        if len(embeddings) != len(parts):
+            raise RuntimeError(
+                f"Embedding count mismatch: got {len(embeddings)} for {len(parts)} chunks"
+            )
         vectors = []
-        for i, (page, part) in enumerate(parts):
+        for i, ((page, part), embedding) in enumerate(zip(parts, embeddings)):
             vectors.append(
                 {
                     "id": f'{doc["id"]}:{doc["current_version"]}:{i}',
-                    "values": embed(part),
+                    "values": embedding,
                     "metadata": {
                         "document_id": str(doc["id"]),
                         "title": doc["title"],
