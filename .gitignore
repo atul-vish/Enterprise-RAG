@@ -230,3 +230,8 @@ llm.py.backup
 graph.py.backup
 app.js.backup
 config_test.py
+
+
+# Local environment backups
+.env.backup
+.env.backup.*

@@ -1,0 +1,24 @@
+services:
+  enterprise-rag:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: enterprise-rag:local
+    container_name: enterprise-rag
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      RIUS_DISABLED: "true"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      start_period: 120s
+      retries: 3
