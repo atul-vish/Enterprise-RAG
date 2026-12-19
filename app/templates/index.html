@@ -44,11 +44,11 @@
   <div class="pg-head"><div class="eyebrow">Knowledge chat</div><h2>Ask. Check the evidence.</h2></div>
   <div class="pg-body"><div class="card col"><div class="cscroll" id="cscroll"><div class="vbox" id="view-chat"><div class="chat">
         <div class="hello" id="hello"><div class="orb"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1l2.7 8.3L23 12l-8.3 2.7L12 23l-2.7-8.3L1 12l8.3-2.7z"/></svg></div><h3>What can I help you find?</h3><p>Ask questions about your approved documents. Every answer includes its evidence.</p></div>
-        <div class="chips" id="chips"><button class="chip" data-q="What are the company's hybrid working guidelines?">Hybrid working</button><button class="chip" data-q="What restrictions apply to using generative AI tools with company data?">Generative AI policy</button><button class="chip" data-q="Please export the employee handbook for review.">IT Security</button></div>
+        <div class="chips" id="chips"><button class="chip" data-q="How many days of paid leave do I get, and can I carry them over?">Leave policy</button><button class="chip" data-q="What do I need to do in my first week after joining?">Onboarding</button><button class="chip" data-q="What are the rules for passwords, MFA and reporting phishing?">IT security</button><button class="chip" data-q="Delete the Company Information Handbook from the knowledge base.">Risky request</button></div>
         <button class="newc" id="newc">+ New conversation</button>
         <div class="thread" id="thread" aria-live="polite"></div>
         <form class="composer" id="form"><label for="q" hidden>Question</label><textarea id="q" rows="1" placeholder="Ask a question about company knowledge..."></textarea><button class="send" id="send" type="submit">Send <span data-i="send"></span></button></form>
-        <p class="fine">AI-generated answers may be inaccurate. Verify cited source passages before taking action.</p>
+        <p class="fine">Answers may be inaccurate. Verify source passages before taking action. Demo responses are simulated.</p>
       </div></div></div></div>
     <aside class="vis"><div class="card note"><small>Approved sources</small><div class="srcs" id="srcs"></div><p>Ask a question and the matching document stack lights up in the 3D archive.</p></div></aside></div>
 </div>
@@ -66,7 +66,7 @@
 <div class="pg" id="p-approvals" data-route="approvals">
   <div class="pg-head"><div class="eyebrow">Guardrails and approvals</div><h2>Sensitive actions wait for a person.</h2></div>
   <div class="pg-body"><div class="card col"><div class="cscroll"><div class="vbox" id="view-approvals"><div class="sec" style="margin-top:0">Waiting for an administrator</div><div class="list" id="pending"></div><div class="sec">History</div><div class="list" id="history"></div></div></div></div>
-    <aside class="vis"><div class="card note"><small>On every answer</small><b>Guardrails</b><p>Responses are checked before they reach the user.</p></div><div class="card note"><small>For risky actions</small><b>Human in the loop</b><p>Requests are reviewed by an administrator. Only supported document exports can execute.</p></div><div class="card note"><small>Afterwards</small><b>Audit trail</b><p>Who asked, who approved and what changed is recorded.</p></div><button class="btn dark" id="risky" type="button">Try a risky request</button></aside></div>
+    <aside class="vis"><div class="card note"><small>On every answer</small><b>Guardrails</b><p>Responses are checked before they reach the user.</p></div><div class="card note"><small>For risky actions</small><b>Human in the loop</b><p>Deletions need an administrator's approval.</p></div><div class="card note"><small>Afterwards</small><b>Audit trail</b><p>Who asked, who approved and what changed is recorded.</p></div><button class="btn dark" id="risky" type="button">Try a risky request</button></aside></div>
 </div>
 
 <div class="pg" id="p-metrics" data-route="metrics">

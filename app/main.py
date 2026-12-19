@@ -387,8 +387,8 @@ def approval_status(
         return response
 
     safe_filename = (
-        Path(document["title"]).name
-        .replace('"', "")
+        Path(document["title"])
+        .name.replace('"', "")
         .replace("\r", "")
         .replace("\n", "")
     )
