@@ -267,3 +267,46 @@ html,body{height:100%;overflow:hidden}
 *::-webkit-scrollbar-button{display:none;width:0;height:0}
 *::-webkit-scrollbar-thumb{background:rgba(46,139,255,.32);border-radius:99px;border:2px solid transparent;background-clip:content-box;transition:background .2s}
 *::-webkit-scrollbar-thumb:hover{background:rgba(18,181,166,.6);background-clip:content-box}
+
+/* role-based access: login screen, role chip, hidden exec-only UI */
+.no-access{display:none!important}
+.login{position:fixed;inset:0;z-index:80;display:none;place-items:center;padding:20px;background:rgba(233,245,255,.62);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);overflow-y:auto}
+.login.on{display:grid;animation:pgIn .6s cubic-bezier(.2,.8,.2,1)}
+.lcard{width:min(980px,100%);padding:30px;overflow:visible}
+.lcard h2{margin-top:8px}
+.lcard .lead{margin-top:10px;font-size:.98rem}
+.roles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:24px}
+.rolec{text-align:left;display:flex;flex-direction:column;gap:6px;padding:18px;border-radius:18px;border:1.5px solid var(--line);background:#fff;transition:transform .2s,border-color .25s,box-shadow .25s}
+.rolec:hover{transform:translateY(-3px);border-color:var(--c)}
+.rolec[aria-checked="true"]{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent),0 16px 30px -22px var(--c)}
+.rolec .dot{display:block;width:30px;height:4px;border-radius:4px;background:var(--c);margin-bottom:6px}
+.rolec b{font:500 1.25rem var(--display)}
+.rolec span{color:var(--muted);font-size:.86rem;line-height:1.45}
+.rolec ul{margin:6px 0 0;padding-left:18px;color:var(--fg);font-size:.82rem;display:grid;gap:2px}
+.lerr{min-height:1.4em;margin-top:12px;color:var(--bad);font-size:.84rem;font-weight:600}
+.lgo{margin-top:6px;width:100%}
+.lgo:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+.who{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:99px;border:1px solid var(--line-hi);background:#fff;font:600 .78rem var(--body);white-space:nowrap;transition:.25s}
+.who:hover{border-color:var(--blue)}
+.who i{width:8px;height:8px;border-radius:50%;background:var(--sage)}
+body[data-role="senior_executive"] .who i{background:var(--rose)}
+.who em{font-style:normal;color:var(--muted);font-weight:600;padding-left:8px;border-left:1px solid var(--line-hi)}
+@media (max-width:1180px){.nav .cta{display:none}}
+@media (max-width:860px){.nav .who{margin-left:auto}.roles{grid-template-columns:minmax(0,1fr)}.lcard{padding:22px}}
+
+/* login form */
+.lform{display:none;gap:6px;margin-top:20px}
+.lform.on{display:grid;animation:pgIn .45s cubic-bezier(.2,.8,.2,1)}
+.lform label{font:700 .7rem var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.lform input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line-hi);background:#fff;color:var(--fg);font:inherit;outline:0;transition:.25s}
+.lform input:focus{border-color:var(--sage);box-shadow:0 0 0 3px rgba(18,181,166,.14)}
+.pw{position:relative}
+.pw input{padding-right:70px}
+.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);padding:6px 10px;border:0;border-radius:8px;background:#e7eef2;color:var(--muted);font:700 .74rem var(--body)}
+.pw button:hover{color:var(--fg)}
+
+.creds{display:grid;gap:6px}
+.gnote{display:none;margin:4px 0 2px;padding:12px 14px;border-radius:12px;background:rgba(46,139,255,.08);border:1px solid rgba(46,139,255,.3);color:var(--muted);font-size:.86rem;line-height:1.5}
+.lform.guest .creds{display:none}
+.lform.guest .gnote{display:block}
+body[data-role="guest"] .who i{background:var(--blue)}

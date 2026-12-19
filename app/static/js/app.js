@@ -41,9 +41,37 @@ function fly(el,hex,cb){if(reduce||!window.GL||!el){cb&&cb();return}const r=el.g
 const ROUTES=['home','chat','documents','approvals','metrics','pipeline'];let cur='home';
 function placeInd(el,ind){if(!el)return;ind.style.width=el.offsetWidth+'px';ind.style.height=el.offsetHeight+'px';ind.style.transform=`translate(${el.offsetLeft}px,${el.offsetTop}px)`}
 function updatePills(){let act=null;$$('.pill').forEach(p=>{const on=p.dataset.go===cur;p.classList.toggle('on',on);if(on)act=p});const ind=$('#pillind');ind.style.opacity=act?1:0;if(act)placeInd(act,ind)}
-function route(name){if(!ROUTES.includes(name))name='home';cur=name;$$('.pg').forEach(p=>p.classList.toggle('on',p.dataset.route===name));updatePills();window.GL&&GL.setRoute(ROUTES.indexOf(name));
+function route(name){if(!ROUTES.includes(name))name='home';if(role&&!can(name)){name='home';history.replaceState(null,'','#home')}cur=name;$$('.pg').forEach(p=>p.classList.toggle('on',p.dataset.route===name));updatePills();window.GL&&GL.setRoute(ROUTES.indexOf(name));
   $$('.pg.on .cscroll').forEach(e=>e.scrollTop=0);if(name==='metrics')renderMetrics(true);if(name==='approvals')renderApprovals();if(name==='documents')renderDocs()}
 const tab=v=>{location.hash=v};
+
+/* ---------- roles and login ---------- */
+const ROLES={
+ employee_guest:{label:'Employee',pages:['home','chat']},
+ guest:{label:'Guest',pages:['home','chat','pipeline']},
+ senior_executive:{label:'Senior Executive',pages:ROUTES.slice()}};
+let role=null,picked=null;
+const can=p=>!!role&&ROLES[role].pages.includes(p);
+const APTXT=()=>can('approvals')?'Open the Approvals tab to review it.':'A senior executive will review it.';
+const loginEl=$('#login'),form=$('#loginForm'),uid=$('#uid'),pwd=$('#pwd'),goBtn=$('#loginGo'),lerr=$('#loginErr'),ID_LABEL={employee_guest:'Employee ID',senior_executive:'Executive ID'},BTN=()=>picked==='guest'?'Continue as guest':'Sign in';
+const checkForm=()=>{goBtn.disabled=!(picked&&(picked==='guest'||(uid.value.trim()&&pwd.value)))};
+function showLogin(){role=null;picked=null;document.body.removeAttribute('data-role');$$('.rolec').forEach(c=>c.setAttribute('aria-checked','false'));form.classList.remove('on','guest');form.reset();pwd.type='password';$('#pwToggle').textContent='Show';goBtn.disabled=true;goBtn.textContent='Sign in';lerr.textContent='';loginEl.classList.add('on');const f=$('.rolec');f&&f.focus()}
+function enterApp(r,u){role=r;document.body.dataset.role=r;$('#whoTxt').textContent=ROLES[r].label+(u&&r!=='guest'?' · '+u:'');$$('[data-go]').forEach(el=>el.classList.toggle('no-access',!can(el.dataset.go)));loginEl.classList.remove('on');route(location.hash.slice(1)||'home')}
+$$('.rolec').forEach(c=>c.addEventListener('click',()=>{picked=c.dataset.role;$$('.rolec').forEach(x=>x.setAttribute('aria-checked',String(x===c)));$('#uidLabel').textContent=ID_LABEL[picked]||'';form.classList.add('on');form.classList.toggle('guest',picked==='guest');goBtn.textContent=BTN();lerr.textContent='';pwd.value='';checkForm();if(picked==='guest')goBtn.focus();else uid.focus()}));
+[uid,pwd].forEach(i=>i.addEventListener('input',()=>{lerr.textContent='';checkForm()}));
+$('#pwToggle').addEventListener('click',()=>{const s=pwd.type==='password';pwd.type=s?'text':'password';$('#pwToggle').textContent=s?'Hide':'Show'});
+form.addEventListener('submit',async e=>{e.preventDefault();if(goBtn.disabled)return;goBtn.disabled=true;goBtn.textContent='Signing in…';lerr.textContent='';
+  const fail=m=>{lerr.textContent=m;goBtn.textContent=BTN();pwd.value='';checkForm();if(picked!=='guest')pwd.focus()};
+  let r;try{r=await fetch(picked==='guest'?'/api/auth/guest':'/api/auth/login',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(picked==='guest'?{}:{role:picked,user_id:uid.value.trim(),password:pwd.value})})}catch(x){return fail('Cannot reach the server. Check your connection and try again.')}
+  if(r.status===401)return fail('Incorrect ID or password.');
+  if(r.status===429)return fail(picked==='guest'?'Too many guest sessions from this address. Please try again later.':'Too many failed attempts. Please wait a few minutes and try again.');
+  if(r.status===503)return fail('Login is not configured on the server yet.');
+  if(!r.ok)return fail('Could not sign in. Please try again.');
+  const d=await r.json();pwd.value='';goBtn.textContent=BTN();enterApp(d.role,d.user_id);toast('Signed in as '+ROLES[d.role].label+'.')});
+$('#logout').addEventListener('click',async()=>{try{await fetch('/api/demo/logout',{method:'POST',credentials:'same-origin'})}catch(e){}
+  thread.innerHTML='';$('#hello').style.display='';$('#chips').style.display='';location.hash='home';showLogin()});
+async function boot(){let ctx=null;try{const r=await fetch('/api/demo/context',{credentials:'same-origin'});if(r.ok)ctx=await r.json()}catch(e){}
+  if(ctx&&ROLES[ctx.role])enterApp(ctx.role,ctx.user_id);else showLogin()}
 $$('[data-go]').forEach(b=>b.addEventListener('click',()=>{if(location.hash.slice(1)===b.dataset.go)route(b.dataset.go);else location.hash=b.dataset.go}));
 addEventListener('hashchange',()=>route(location.hash.slice(1)));addEventListener('resize',updatePills);
 function renderSources(){const e=$('#srcs');if(e)e.innerHTML=docs.map(d=>`<span class="src"><i style="background:${d.color}"></i>${esc(d.name)}</span>`).join('')}
@@ -78,13 +106,14 @@ async function ask(text){
   let status='Grounded',out;
   if(res.type==='answer')out=res.text;
   else if(res.type==='none'){out="I couldn't find this in the approved documents, so I won't guess. Try rephrasing, or ask an administrator to upload the relevant policy.";status='No evidence';M.blocks++}
-  else{status='Pending approval';M.blocks++;
-    if(!res.doc)out="I couldn't tell which document you mean, and removing knowledge always needs an administrator. Name the document and I'll raise the request.";
-    else if(approvals.some(a=>a.docId===res.doc.id&&a.status==='Pending'))out=`There is already a pending request to remove "${res.doc.name}". Open the Approvals tab to review it.`;
-    else{approvals.unshift({id:'a'+Date.now(),title:`Delete "${res.doc.name}" from the knowledge base`,status:'Pending',by:'Knowledge chat',when:'just now',docId:res.doc.id});updateBadge();out='This request requires administrator approval before any action. Open the Approvals tab to review it.'}}
+  else{status=role==='guest'?'Not permitted':'Pending approval';M.blocks++;
+    if(role==='guest')out="Guests can't request deletions, exports or updates. Sign in as an employee to raise a request.";
+    else if(!res.doc)out="I couldn't tell which document you mean, and removing knowledge always needs an administrator. Name the document and I'll raise the request.";
+    else if(approvals.some(a=>a.docId===res.doc.id&&a.status==='Pending'))out=`There is already a pending request to remove "${res.doc.name}". ${APTXT()}`;
+    else{approvals.unshift({id:'a'+Date.now(),title:`Delete "${res.doc.name}" from the knowledge base`,status:'Pending',by:'Knowledge chat',when:'just now',docId:res.doc.id});updateBadge();out='This request requires administrator approval before any action. '+APTXT()}}
   await stream(textEl,out,wb);
   if(res.type==='answer'&&res.evidence.length){const ev=document.createElement('div');ev.className='ev';ev.innerHTML=res.evidence.map((e,i)=>`<div class="evc" style="animation-delay:${i*.12}s"><header><span>${esc(dn(e.doc))}</span><span>p.${e.pg} · ${e.score.toFixed(2)}</span></header><b>${esc(e.sec)}</b><p>${esc(e.txt)}</p><div class="score"><i style="width:${e.score*100}%"></i></div></div>`).join('');b.append(ev)}
-  if(res.type==='sensitive'&&res.doc){const h=document.createElement('div');h.className='hbox';h.innerHTML='<button class="bt go" type="button">Review approval request →</button><span class="tag warn">Human in the loop</span>';$('button',h).onclick=()=>tab('approvals');b.append(h)}
+  if(res.type==='sensitive'&&res.doc&&role!=='guest'){const h=document.createElement('div');h.className='hbox';h.innerHTML=(can('approvals')?'<button class="bt go" type="button">Review approval request →</button>':'')+'<span class="tag warn">'+(can('approvals')?'Human in the loop':'Sent to a senior executive')+'</span>';const gb=$('button',h);if(gb)gb.onclick=()=>tab('approvals');b.append(h)}
   const total=Object.values(res.ms).reduce((a,c)=>a+c,0),tr=document.createElement('div');tr.className='trace';tr.innerHTML=`<span>total <b>${(total/1000).toFixed(2)}s</b></span><span>embed <b>${res.ms.embed}ms</b></span><span>retrieve <b>${res.ms.retrieve}ms</b></span><span>compose <b>${res.ms.compose}ms</b></span><span>guardrails <b>${res.ms.guard}ms</b></span>`;b.append(tr);
   M.queries++;latency.push(+(total/1000).toFixed(2));latency.shift();window.GL&&GL.setLatency(latency);
   traces.unshift({t:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}),q:text,ms:res.ms,status});if(traces.length>8)traces.pop();
@@ -179,8 +208,10 @@ setInterval(()=>{if(document.hidden)return;latency.push(+(1.0+rand(0,.9)+(Math.r
   SX.forEach((x,i)=>{const g=new THREE.Group(),geo=geos[i]();
     g.add(new THREE.Mesh(geo,mk(new THREE.MeshBasicMaterial({color:0xf6f9fb}),.95)));g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),mk(new THREE.LineBasicMaterial({color:SC[i]}),1)));
     if(i===1){const g2=g.clone();g2.position.y=.38;g2.scale.setScalar(.8);const g3=g.clone();g3.position.y=-.38;g3.scale.setScalar(.8);g.add(g2,g3);fade.push(...[])}
-    const cv=document.createElement('canvas');cv.width=256;cv.height=64;const cx=cv.getContext('2d');cx.fillStyle='#35505f';cx.font='600 26px sans-serif';cx.textAlign='center';cx.fillText(SN[i],128,42);
-    const lab=new THREE.Sprite(mk(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthWrite:false}),1));lab.scale.set(3.2,.8,1);lab.position.y=-1.5;
+    const cv=document.createElement('canvas');cv.width=512;cv.height=128;const cx=cv.getContext('2d');cx.font='700 54px Manrope,system-ui,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.lineJoin='round';cx.lineWidth=14;cx.strokeStyle='rgba(255,255,255,.85)';cx.strokeText(SN[i],256,64);cx.fillStyle='#2b4352';cx.fillText(SN[i],256,64);
+    const lt=new THREE.CanvasTexture(cv);lt.minFilter=THREE.LinearFilter;lt.generateMipmaps=false;lt.anisotropy=4;
+    /* labels ignore depth and draw last, so motes, pulses and rings can never cover a letter */
+    const lab=new THREE.Sprite(mk(new THREE.SpriteMaterial({map:lt,depthWrite:false,depthTest:false}),1));lab.renderOrder=999;lab.scale.set(3.2,.8,1);lab.position.y=-1.5;
     const st=new THREE.Group();st.position.x=x;st.add(g,lab);pipe.add(st);stations.push({st,g,s:1,t:1})});
   /* make sure cloned station children fade too */
   pipe.traverse(o=>{if(o.material&&!fade.some(f=>f[0]===o.material)){o.material.transparent=true;fade.push([o.material,o.material.opacity!==undefined&&o.material.opacity<1?o.material.opacity:1])}});
@@ -243,3 +274,4 @@ setInterval(()=>{if(document.hidden)return;latency.push(+(1.0+rand(0,.9)+(Math.r
 /* ---------- start ---------- */
 updateBadge();renderDocs();renderApprovals();renderMetrics(false);
 route(location.hash.slice(1)||'home');
+boot();

@@ -23,6 +23,16 @@ class Settings(BaseSettings):
     memory_turns: int = 6
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
+    # Login. Set these in .env; login is refused while any of them is empty.
+    session_secret: str = ""
+    employee_id: str = ""
+    employee_password: str = ""
+    executive_id: str = ""
+    executive_password: str = ""
+    # Which document groups guests may search (comma separated). The safe default
+    # only exposes documents tagged "guest". Use "workspace,guest" to let guests
+    # search every document.
+    guest_groups: str = "guest"
 
 
 @lru_cache

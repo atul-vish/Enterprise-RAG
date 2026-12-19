@@ -21,10 +21,45 @@
 <em class="iw"><span style="animation-delay:.32s">E</span><span style="animation-delay:.39s">N</span><span style="animation-delay:.46s">T</span><span style="animation-delay:.53s">E</span><span style="animation-delay:.60s">R</span><span style="animation-delay:.67s">P</span><span style="animation-delay:.74s">R</span><span style="animation-delay:.81s">I</span><span style="animation-delay:.88s">S</span><span style="animation-delay:.95s">E</span></em>
 <em class="iw"><span style="animation-delay:1.02s">R</span><span style="animation-delay:1.09s">A</span><span style="animation-delay:1.16s">G</span></em></h2><div class="line"></div></div></div>
 
+
+<div class="login" id="login" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <div class="card lcard">
+    <div class="eyebrow">Enterprise RAG</div>
+    <h2 id="loginTitle">Sign in to your workspace</h2>
+    <p class="lead">Choose your designation. Employees and executives sign in with an ID and password. Guests can explore the project without one.</p>
+    <div class="roles" role="radiogroup" aria-label="Designation">
+      <button type="button" class="rolec" role="radio" aria-checked="false" data-role="employee_guest" style="--c:var(--sage)">
+        <i class="dot"></i><b>Employee</b><span>Ask questions and get cited answers from approved documents.</span>
+        <ul><li>Overview</li><li>Knowledge chat</li></ul>
+      </button>
+      <button type="button" class="rolec" role="radio" aria-checked="false" data-role="senior_executive" style="--c:var(--rose)">
+        <i class="dot"></i><b>Senior Executive</b><span>Full access, including the human-in-the-loop approval queue.</span>
+        <ul><li>Everything an employee sees</li><li>Documents</li><li>Approvals (approve or reject requests)</li><li>Metrics</li><li>How it works</li></ul>
+      </button>
+      <button type="button" class="rolec" role="radio" aria-checked="false" data-role="guest" style="--c:var(--blue)">
+        <i class="dot"></i><b>Guest</b><span>Look around and try the project. No ID or password needed.</span>
+        <ul><li>Overview</li><li>Knowledge chat</li><li>How it works</li></ul>
+      </button>
+    </div>
+    <form class="lform" id="loginForm" autocomplete="on" novalidate>
+      <div class="creds">
+        <label for="uid" id="uidLabel">Employee ID</label>
+        <input id="uid" name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="64">
+        <label for="pwd">Password</label>
+        <div class="pw"><input id="pwd" name="password" type="password" autocomplete="current-password" maxlength="200"><button type="button" id="pwToggle" aria-label="Show or hide password">Show</button></div>
+      </div>
+      <p class="gnote">You will enter as a guest for 2 hours. You can ask questions and read how the system works. Guests can't upload documents, raise requests or see approvals.</p>
+      <p class="lerr" id="loginErr" role="alert"></p>
+      <button class="btn dark lgo" id="loginGo" type="submit" disabled>Sign in</button>
+    </form>
+  </div>
+</div>
+
 <header class="nav">
   <button class="brand" data-go="home" aria-label="Enterprise RAG, back to top"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1l2.7 8.3L23 12l-8.3 2.7L12 23l-2.7-8.3L1 12l8.3-2.7z"/></svg>Enterprise RAG</button>
   <nav class="pills" id="pills" aria-label="Pages"><span class="pillind" id="pillind"></span>
     <button class="pill" data-go="home">Overview</button><button class="pill" data-go="chat">Knowledge chat</button><button class="pill" data-go="documents">Documents</button><button class="pill" data-go="approvals">Approvals<em class="badge" id="badge2">0</em></button><button class="pill" data-go="metrics">Metrics</button><button class="pill" data-go="pipeline">How it works</button></nav>
+  <button class="who" id="logout" type="button" title="Switch role"><i></i><span id="whoTxt"></span><em>Switch</em></button>
   <button class="cta" data-go="chat">Ask a question</button>
 </header>
 

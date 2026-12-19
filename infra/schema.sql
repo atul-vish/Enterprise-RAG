@@ -60,16 +60,19 @@ ON approvals (tenant_id, status);
 CREATE INDEX IF NOT EXISTS approvals_execution_idx
 ON approvals (tenant_id, execution_status, created_at DESC);
 
--- Persistent short-term conversation memory (Aurora, no local database).
+-- Persistent short-term conversation memory with role-specific ownership.
 CREATE TABLE IF NOT EXISTS chat_messages (
     id bigserial PRIMARY KEY,
     tenant_id text NOT NULL,
     conversation_id uuid NOT NULL,
-    message_role text NOT NULL
-    CHECK (message_role IN ('user', 'assistant')),
-    message_content text NOT NULL,
+    owner_sub text NOT NULL,
+    role text NOT NULL CHECK (role IN ('user', 'assistant')),
+    content text NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS chat_messages_session_idx
 ON chat_messages (tenant_id, conversation_id, id DESC);
+
+CREATE INDEX IF NOT EXISTS chat_messages_owner_session_idx
+ON chat_messages (tenant_id, owner_sub, conversation_id, id DESC);

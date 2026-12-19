@@ -1,16 +1,39 @@
 import uuid
 from pathlib import Path
-from fastapi import FastAPI, Depends, HTTPException, Request
+
+from fastapi import (
+    FastAPI,
+    Depends,
+    HTTPException,
+    Request,
+    Response,
+)
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
+
 from app.observability import initialize
-from app.demo_context import principal, Principal
+from app.demo_context import principal, Principal, SUBJECTS, DEMO_TENANT, subject_for
+from app.auth.roles import Role
+from app.auth.session import (
+    SESSION_COOKIE,
+    session_seconds,
+    new_guest_id,
+    make_token,
+    verify_credentials,
+    too_many_attempts,
+    record_failure,
+    clear_failures,
+)
+from app.auth.dependencies import require_permission
 from app.aws import client
 from app.config import settings
 from app.db import connection, audit
-from app.approval_actions import classify_approval_action, execute_approved_export
+from app.approval_actions import (
+    classify_approval_action,
+    execute_approved_export,
+)
 from app.rag import chat
 from app.guardrails import classify_input
 from app.memory import history, save_turn, list_messages
@@ -20,9 +43,15 @@ initialize()
 
 
 BASE = Path(__file__).resolve().parent
-app = FastAPI(title="Atlas Enterprise RAG", docs_url="/api/docs")
+app = FastAPI(title="Enterprise RAG", docs_url="/api/docs")
+
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 templates = Jinja2Templates(directory=BASE / "templates")
+
+
+# -------------------------------------------------------------------
+# Request models
+# -------------------------------------------------------------------
 
 
 class Upload(BaseModel):
@@ -38,6 +67,155 @@ class Feedback(BaseModel):
     document_id: str | None = None
     rating: int = Field(ge=-1, le=1)
     note: str = Field(default="", max_length=500)
+
+
+class LoginRequest(BaseModel):
+    role: Role
+    user_id: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class CompleteUpload(BaseModel):
+    document_id: uuid.UUID
+
+
+class ApprovalDecision(BaseModel):
+    approve: bool
+
+
+# -------------------------------------------------------------------
+# Demo role selection and identity context
+# -------------------------------------------------------------------
+
+
+def _audit_login(actor: str, action: str, detail: dict) -> None:
+    # A database problem must never block or crash the login response.
+    try:
+        with connection() as conn:
+            audit(conn, actor, DEMO_TENANT, action, detail)
+    except Exception:
+        pass
+
+
+@app.post("/api/auth/login")
+def login(
+    body: LoginRequest,
+    response: Response,
+    request: Request,
+):
+    if not settings().session_secret:
+        raise HTTPException(503, "Login is not configured on the server.")
+
+    ip = request.client.host if request.client else "unknown"
+    key = f"{ip}|{body.role.value}|{body.user_id.strip().lower()}"
+
+    if too_many_attempts(key):
+        raise HTTPException(
+            429,
+            "Too many failed attempts. Try again in a few minutes.",
+        )
+
+    if not verify_credentials(body.role, body.user_id, body.password):
+        record_failure(key)
+        _audit_login(
+            "anonymous",
+            "login_failed",
+            {"role": body.role.value, "user_id": body.user_id.strip()[:64]},
+        )
+        raise HTTPException(401, "Incorrect ID or password.")
+
+    clear_failures(key)
+    user_id = body.user_id.strip()
+
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=make_token(body.role, user_id),
+        httponly=True,
+        secure=request.url.scheme == "https",
+        samesite="lax",
+        max_age=session_seconds(body.role),
+        path="/",
+    )
+
+    _audit_login(
+        SUBJECTS[body.role],
+        "login_success",
+        {"role": body.role.value, "user_id": user_id},
+    )
+
+    return {
+        "role": body.role.value,
+        "user_id": user_id,
+        "subject": SUBJECTS[body.role],
+        "message": "Signed in.",
+    }
+
+
+@app.post("/api/auth/guest")
+def guest_login(response: Response, request: Request):
+    if not settings().session_secret:
+        raise HTTPException(503, "Login is not configured on the server.")
+
+    ip = request.client.host if request.client else "unknown"
+    key = f"guest|{ip}"
+
+    # Guests need no password, so cap how many sessions one address can open.
+    if too_many_attempts(key, limit=20, window=600):
+        raise HTTPException(
+            429,
+            "Too many guest sessions from this address. Try again later.",
+        )
+
+    record_failure(key, window=600)
+    guest_id = new_guest_id()
+
+    response.set_cookie(
+        key=SESSION_COOKIE,
+        value=make_token(Role.GUEST, guest_id),
+        httponly=True,
+        secure=request.url.scheme == "https",
+        samesite="lax",
+        max_age=session_seconds(Role.GUEST),
+        path="/",
+    )
+
+    _audit_login(
+        subject_for(Role.GUEST, guest_id),
+        "login_guest",
+        {"role": Role.GUEST.value},
+    )
+
+    return {
+        "role": Role.GUEST.value,
+        "user_id": guest_id,
+        "subject": subject_for(Role.GUEST, guest_id),
+        "message": "Signed in as guest.",
+    }
+
+
+@app.post("/api/demo/logout")
+def logout(response: Response):
+    response.delete_cookie(key=SESSION_COOKIE, path="/")
+    return {"message": "Signed out."}
+
+
+@app.get("/api/demo/context")
+def demo_context(
+    p: Principal = Depends(principal),
+):
+    return {
+        "role": p.role.value,
+        "user_id": p.user_id,
+        "subject": p.subject,
+        "tenant": p.tenant,
+        "is_demo": True,
+        "role_selected": True,
+    }
+
+
+# -------------------------------------------------------------------
+# Application and health endpoints
+# -------------------------------------------------------------------
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -62,26 +240,71 @@ def ready():
     try:
         with connection() as conn:
             conn.execute("SELECT 1").fetchone()
+
         return {"status": "ready"}
+
     except Exception as exc:
-        raise HTTPException(503, "Database unavailable") from exc
+        raise HTTPException(
+            503,
+            "Database unavailable",
+        ) from exc
+
+
+# -------------------------------------------------------------------
+# Document management
+# -------------------------------------------------------------------
 
 
 @app.post("/api/documents/uploads")
-def create_upload(body: Upload, p: Principal = Depends(principal)):
+def create_upload(
+    body: Upload,
+    p: Principal = Depends(require_permission("documents.manage")),
+):
     suffix = Path(body.filename).suffix.lower()
+
     if suffix not in {".pdf", ".docx", ".txt", ".md"}:
-        raise HTTPException(400, "Allowed types: PDF, DOCX, TXT, MD")
+        raise HTTPException(
+            400,
+            "Allowed types: PDF, DOCX, TXT, MD",
+        )
+
     doc_id = str(uuid.uuid4())
     key = f"tenants/{p.tenant}/incoming/{doc_id}/v1{suffix}"
+
     with connection() as conn:
         conn.execute(
-            """INSERT INTO documents(id,tenant_id,title,owner_sub,allowed_groups,s3_key,status,current_version)
-                        VALUES (%s,%s,%s,%s,%s,%s,'pending',1)""",
-            (doc_id, p.tenant, body.filename, p.subject, ["workspace"], key),
+            """
+            INSERT INTO documents(
+                id,
+                tenant_id,
+                title,
+                owner_sub,
+                allowed_groups,
+                s3_key,
+                status,
+                current_version
+            )
+            VALUES (%s,%s,%s,%s,%s,%s,'pending',1)
+            """,
+            (
+                doc_id,
+                p.tenant,
+                body.filename,
+                p.subject,
+                ["workspace"],
+                key,
+            ),
         )
-        audit(conn, p.subject, p.tenant, "upload_requested", {"document_id": doc_id})
-    # Browser PUTs to S3; a separate completion request triggers synchronous ingestion.
+
+        audit(
+            conn,
+            p.subject,
+            p.tenant,
+            "upload_requested",
+            {"document_id": doc_id},
+        )
+
+    # Browser PUTs to S3; a separate completion request triggers ingestion.
     url = client("s3").generate_presigned_url(
         "put_object",
         Params={
@@ -91,85 +314,189 @@ def create_upload(body: Upload, p: Principal = Depends(principal)):
         },
         ExpiresIn=300,
     )
+
     return {
         "document_id": doc_id,
         "upload_url": url,
-        "headers": {"Content-Type": "application/octet-stream"},
+        "headers": {
+            "Content-Type": "application/octet-stream",
+        },
     }
 
 
-class CompleteUpload(BaseModel):
-    document_id: uuid.UUID
-
-
 @app.post("/api/documents/complete")
-def complete_upload(body: CompleteUpload, p: Principal = Depends(principal)):
+def complete_upload(
+    body: CompleteUpload,
+    p: Principal = Depends(require_permission("documents.manage")),
+):
     with connection() as conn:
         row = conn.execute(
-            """SELECT s3_key,status FROM documents WHERE id=%s AND tenant_id=%s""",
+            """
+            SELECT s3_key, status
+            FROM documents
+            WHERE id = %s
+              AND tenant_id = %s
+            """,
             (body.document_id, p.tenant),
         ).fetchone()
+
     if not row:
         raise HTTPException(404, "Document not found")
+
     if row["status"] == "ready":
         return {"status": "ready"}
+
     if row["status"] == "processing":
         raise HTTPException(409, "Already processing")
+
     try:
         process_s3_key(row["s3_key"])
+
     except Exception as exc:
         raise HTTPException(
-            502, "Ingestion failed. Check server logs and document status."
+            502,
+            "Ingestion failed. Check server logs and document status.",
         ) from exc
+
     return {"status": "ready"}
 
 
 @app.get("/api/documents")
-def documents(p: Principal = Depends(principal)):
+def documents(
+    p: Principal = Depends(require_permission("documents.read")),
+):
     with connection() as conn:
         rows = conn.execute(
-            """SELECT id,title,status,current_version,created_at,allowed_groups FROM documents
-            WHERE tenant_id=%s AND (allowed_groups && %s::text[] OR owner_sub=%s)
-            ORDER BY created_at DESC LIMIT 100""",
-            (p.tenant, list(p.groups), p.subject),
+            """
+            SELECT
+                id,
+                title,
+                status,
+                current_version,
+                created_at,
+                allowed_groups
+            FROM documents
+            WHERE tenant_id = %s
+              AND (
+                  allowed_groups && %s::text[]
+                  OR owner_sub = %s
+              )
+            ORDER BY created_at DESC
+            LIMIT 100
+            """,
+            (
+                p.tenant,
+                list(p.groups),
+                p.subject,
+            ),
         ).fetchall()
+
     return {"documents": rows}
 
 
+# -------------------------------------------------------------------
+# AI chat and conversation memory
+# -------------------------------------------------------------------
+
+
 @app.post("/api/chat")
-def ask(body: Ask, p: Principal = Depends(principal)):
+def ask(
+    body: Ask,
+    p: Principal = Depends(require_permission("chat")),
+):
     reason = classify_input(body.question)
+
     if reason:
         with connection() as conn:
             audit(
-                conn, p.subject, p.tenant, "guardrail_input_blocked", {"reason": reason}
+                conn,
+                p.subject,
+                p.tenant,
+                "guardrail_input_blocked",
+                {"reason": reason},
             )
-        raise HTTPException(400, f"Input guardrail blocked this request ({reason}).")
-    if settings().hitl_enabled and any(
+
+        raise HTTPException(
+            400,
+            f"Input guardrail blocked this request ({reason}).",
+        )
+
+    risky = any(
         x in body.question.lower()
         for x in ("delete", "export", "send to", "update policy")
-    ):
+    )
+
+    if risky and p.role == Role.GUEST:
+        return {
+            "answer": (
+                "Guests can't request deletions, exports or updates. "
+                "Sign in as an employee to raise a request."
+            ),
+            "sources": [],
+            "status": "not_permitted",
+        }
+
+    if settings().hitl_enabled and risky:
         with connection() as conn:
             action_type = classify_approval_action(body.question)
+
             row = conn.execute(
-                """INSERT INTO approvals
-                (tenant_id,requester,question,status,action_type)
-                VALUES (%s,%s,%s,%s,%s) RETURNING id""",
-                (p.tenant, p.subject, body.question, "pending", action_type),
+                """
+                INSERT INTO approvals(
+                    tenant_id,
+                    requester,
+                    question,
+                    status,
+                    action_type
+                )
+                VALUES (%s,%s,%s,%s,%s)
+                RETURNING id
+                """,
+                (
+                    p.tenant,
+                    p.subject,
+                    body.question,
+                    "pending",
+                    action_type,
+                ),
             ).fetchone()
+
             audit(
-                conn, p.subject, p.tenant, "approval_requested", {"id": str(row["id"])}
+                conn,
+                p.subject,
+                p.tenant,
+                "approval_requested",
+                {"id": str(row["id"])},
             )
+
         return {
-            "answer": "This request requires administrator approval before any action. Open the Approvals tab to review it.",
+            "answer": (
+                "This request requires administrator approval "
+                "before any action. Open the Approvals tab to review it."
+            ),
             "sources": [],
             "status": "pending_approval",
             "approval_id": str(row["id"]),
         }
+
     conversation_id = body.conversation_id or uuid.uuid4()
-    prior = history(p.tenant, conversation_id)
+
+    prior = history(
+        p.tenant,
+        p.subject,
+        conversation_id,
+    )
+
     result = chat(p, body.question, prior)
-    save_turn(p.tenant, conversation_id, body.question, result["answer"])
+
+    save_turn(
+        p.tenant,
+        p.subject,
+        conversation_id,
+        body.question,
+        result["answer"],
+    )
+
     if (
         result.get("answer")
         == "The response was blocked by the sensitive-data output guardrail."
@@ -182,60 +509,122 @@ def ask(body: Ask, p: Principal = Depends(principal)):
                 "guardrail_output_blocked",
                 {"conversation_id": str(conversation_id)},
             )
+
         result["status"] = "guardrail_blocked"
         result["sources"] = []
-    return {**result, "conversation_id": str(conversation_id)}
+
+    return {
+        **result,
+        "conversation_id": str(conversation_id),
+    }
 
 
 @app.get("/api/conversations/{conversation_id}/messages")
 def conversation_messages(
-    conversation_id: uuid.UUID, p: Principal = Depends(principal)
+    conversation_id: uuid.UUID,
+    p: Principal = Depends(require_permission("chat")),
 ):
     return {
         "conversation_id": str(conversation_id),
-        "messages": list_messages(p.tenant, conversation_id),
+        "messages": list_messages(
+            p.tenant,
+            p.subject,
+            conversation_id,
+        ),
     }
 
 
+# -------------------------------------------------------------------
+# Feedback
+# -------------------------------------------------------------------
+
+
 @app.post("/api/feedback")
-def feedback(body: Feedback, p: Principal = Depends(principal)):
+def feedback(
+    body: Feedback,
+    p: Principal = Depends(require_permission("feedback.submit")),
+):
     with connection() as conn:
         conn.execute(
-            "INSERT INTO feedback(tenant_id,actor,rating,note) VALUES (%s,%s,%s,%s)",
-            (p.tenant, p.subject, body.rating, body.note),
+            """
+            INSERT INTO feedback(
+                tenant_id,
+                actor,
+                rating,
+                note
+            )
+            VALUES (%s,%s,%s,%s)
+            """,
+            (
+                p.tenant,
+                p.subject,
+                body.rating,
+                body.note,
+            ),
         )
+
     return {"saved": True}
 
 
+# -------------------------------------------------------------------
+# Executive metrics
+# -------------------------------------------------------------------
+
+
 @app.get("/api/admin/metrics")
-def metrics(p: Principal = Depends(principal)):
+def metrics(
+    p: Principal = Depends(require_permission("metrics.read")),
+):
     with connection() as conn:
         docs = conn.execute(
-            "SELECT status,count(*) AS total FROM documents WHERE tenant_id=%s GROUP BY status",
+            """
+            SELECT status, count(*) AS total
+            FROM documents
+            WHERE tenant_id = %s
+            GROUP BY status
+            """,
             (p.tenant,),
         ).fetchall()
+
         fb = conn.execute(
-            "SELECT rating,count(*) AS total FROM feedback WHERE tenant_id=%s GROUP BY rating",
+            """
+            SELECT rating, count(*) AS total
+            FROM feedback
+            WHERE tenant_id = %s
+            GROUP BY rating
+            """,
             (p.tenant,),
         ).fetchall()
-    return {"documents": docs, "feedback": fb}
+
+    return {
+        "documents": docs,
+        "feedback": fb,
+    }
 
 
-class ApprovalDecision(BaseModel):
-    approve: bool
+# -------------------------------------------------------------------
+# Human-in-the-loop approval management
+# -------------------------------------------------------------------
 
 
 @app.get("/api/approvals")
-def list_approvals(p: Principal = Depends(principal)):
-    if not p.admin:
-        raise HTTPException(403, "Admin only")
-
+def list_approvals(
+    p: Principal = Depends(require_permission("approvals.review")),
+):
     with connection() as conn:
         rows = conn.execute(
             """
-            SELECT id, requester, question, status, action_type,
-                   execution_status, execution_error,
-                   reviewer, created_at, reviewed_at
+            SELECT
+                id,
+                requester,
+                question,
+                status,
+                action_type,
+                execution_status,
+                execution_error,
+                reviewer,
+                created_at,
+                reviewed_at
             FROM approvals
             WHERE tenant_id = %s
             ORDER BY created_at DESC
@@ -251,11 +640,8 @@ def list_approvals(p: Principal = Depends(principal)):
 def decide(
     approval_id: uuid.UUID,
     body: ApprovalDecision,
-    p: Principal = Depends(principal),
+    p: Principal = Depends(require_permission("approvals.decide")),
 ):
-    if not p.admin:
-        raise HTTPException(403, "Admin only")
-
     decision = "approved" if body.approve else "rejected"
 
     with connection() as conn:
@@ -283,14 +669,20 @@ def decide(
         ).fetchone()
 
         if not row:
-            raise HTTPException(404, "Pending approval not found")
+            raise HTTPException(
+                404,
+                "Pending approval not found",
+            )
 
         audit(
             conn,
             p.subject,
             p.tenant,
             "approval_decided",
-            {"id": str(approval_id), "approved": body.approve},
+            {
+                "id": str(approval_id),
+                "approved": body.approve,
+            },
         )
 
     if not body.approve:
@@ -315,26 +707,75 @@ def decide(
     }
 
 
+# -------------------------------------------------------------------
+# Requester's own approval status
+# -------------------------------------------------------------------
+
+
+@app.get("/api/approvals/mine")
+def list_my_approvals(
+    p: Principal = Depends(require_permission("approvals.read_own")),
+):
+    with connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT
+                id,
+                question,
+                status,
+                action_type,
+                execution_status,
+                execution_error,
+                created_at,
+                reviewed_at
+            FROM approvals
+            WHERE tenant_id = %s
+              AND requester = %s
+            ORDER BY created_at DESC
+            LIMIT 100
+            """,
+            (
+                p.tenant,
+                p.subject,
+            ),
+        ).fetchall()
+
+    return {"approvals": rows}
+
+
 @app.get("/api/approvals/{approval_id}")
 def approval_status(
     approval_id: uuid.UUID,
-    p: Principal = Depends(principal),
+    p: Principal = Depends(require_permission("approvals.read_own")),
 ):
     with connection() as conn:
         row = conn.execute(
             """
-            SELECT id, requester, status, action_type,
-                   execution_status, execution_error, execution_result
+            SELECT
+                id,
+                requester,
+                status,
+                action_type,
+                execution_status,
+                execution_error,
+                execution_result
             FROM approvals
             WHERE id = %s
               AND tenant_id = %s
               AND requester = %s
             """,
-            (approval_id, p.tenant, p.subject),
+            (
+                approval_id,
+                p.tenant,
+                p.subject,
+            ),
         ).fetchone()
 
         if not row:
-            raise HTTPException(404, "Approval not found")
+            raise HTTPException(
+                404,
+                "Approval not found",
+            )
 
         response = {
             "id": str(row["id"]),
@@ -357,7 +798,11 @@ def approval_status(
 
         document = conn.execute(
             """
-            SELECT id, title, s3_key, current_version
+            SELECT
+                id,
+                title,
+                s3_key,
+                current_version
             FROM documents
             WHERE id = %s
               AND tenant_id = %s
@@ -405,12 +850,15 @@ def approval_status(
             },
             ExpiresIn=300,
         )
+
     except Exception as exc:
         raise HTTPException(
-            502, "Could not generate the document download link."
+            502,
+            "Could not generate the document download link.",
         ) from exc
 
     response["download_url"] = download_url
+
     response["document"] = {
         "id": str(document["id"]),
         "title": document["title"],
@@ -420,17 +868,31 @@ def approval_status(
     return response
 
 
+# -------------------------------------------------------------------
+# Executive guardrail metrics
+# -------------------------------------------------------------------
+
+
 @app.get("/api/admin/guardrails")
-def guardrail_metrics(p: Principal = Depends(principal)):
-    if not p.admin:
-        raise HTTPException(403, "Admin only")
+def guardrail_metrics(
+    p: Principal = Depends(require_permission("guardrails.read")),
+):
     with connection() as conn:
         rows = conn.execute(
-            """SELECT action,count(*) AS total FROM audit_events
-            WHERE tenant_id=%s AND action IN ('guardrail_input_blocked','guardrail_output_blocked')
-            GROUP BY action ORDER BY action""",
+            """
+            SELECT action, count(*) AS total
+            FROM audit_events
+            WHERE tenant_id = %s
+              AND action IN (
+                  'guardrail_input_blocked',
+                  'guardrail_output_blocked'
+              )
+            GROUP BY action
+            ORDER BY action
+            """,
             (p.tenant,),
         ).fetchall()
+
     return {
         "events": rows,
         "mode": "deterministic_demo",
