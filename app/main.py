@@ -10,6 +10,7 @@ from app.demo_context import principal, Principal
 from app.aws import client
 from app.config import settings
 from app.db import connection, audit
+from app.approval_actions import classify_approval_action, execute_approved_export
 from app.rag import chat
 from app.guardrails import classify_input
 from app.memory import history, save_turn, list_messages
@@ -149,9 +150,12 @@ def ask(body: Ask, p: Principal = Depends(principal)):
         for x in ("delete", "export", "send to", "update policy")
     ):
         with connection() as conn:
+            action_type = classify_approval_action(body.question)
             row = conn.execute(
-                "INSERT INTO approvals(tenant_id,requester,question,status) VALUES (%s,%s,%s,%s) RETURNING id",
-                (p.tenant, p.subject, body.question, "pending"),
+                """INSERT INTO approvals
+                (tenant_id,requester,question,status,action_type)
+                VALUES (%s,%s,%s,%s,%s) RETURNING id""",
+                (p.tenant, p.subject, body.question, "pending", action_type),
             ).fetchone()
             audit(
                 conn, p.subject, p.tenant, "approval_requested", {"id": str(row["id"])}
@@ -225,32 +229,62 @@ class ApprovalDecision(BaseModel):
 def list_approvals(p: Principal = Depends(principal)):
     if not p.admin:
         raise HTTPException(403, "Admin only")
+
     with connection() as conn:
         rows = conn.execute(
-            "SELECT id,requester,question,status,reviewer,created_at,reviewed_at FROM approvals WHERE tenant_id=%s ORDER BY created_at DESC LIMIT 100",
+            """
+            SELECT id, requester, question, status, action_type,
+                   execution_status, execution_error,
+                   reviewer, created_at, reviewed_at
+            FROM approvals
+            WHERE tenant_id = %s
+            ORDER BY created_at DESC
+            LIMIT 100
+            """,
             (p.tenant,),
         ).fetchall()
+
     return {"approvals": rows}
 
 
 @app.post("/api/approvals/{approval_id}/decision")
 def decide(
-    approval_id: uuid.UUID, body: ApprovalDecision, p: Principal = Depends(principal)
+    approval_id: uuid.UUID,
+    body: ApprovalDecision,
+    p: Principal = Depends(principal),
 ):
     if not p.admin:
         raise HTTPException(403, "Admin only")
+
+    decision = "approved" if body.approve else "rejected"
+
     with connection() as conn:
         row = conn.execute(
-            "UPDATE approvals SET status=%s,reviewer=%s,reviewed_at=now() WHERE id=%s AND tenant_id=%s AND status='pending' RETURNING id",
+            """
+            UPDATE approvals
+            SET status = %s,
+                reviewer = %s,
+                reviewed_at = now(),
+                execution_status = %s,
+                execution_error = %s
+            WHERE id = %s
+              AND tenant_id = %s
+              AND status = 'pending'
+            RETURNING id, requester, action_type
+            """,
             (
-                "approved" if body.approve else "rejected",
+                decision,
                 p.subject,
+                "not_started" if body.approve else "not_executable",
+                None if body.approve else "Rejected by administrator.",
                 approval_id,
                 p.tenant,
             ),
         ).fetchone()
+
         if not row:
             raise HTTPException(404, "Pending approval not found")
+
         audit(
             conn,
             p.subject,
@@ -258,8 +292,132 @@ def decide(
             "approval_decided",
             {"id": str(approval_id), "approved": body.approve},
         )
-    # Approval is a decision record only; it never automatically executes a destructive action.
-    return {"status": "approved" if body.approve else "rejected", "executed": False}
+
+    if not body.approve:
+        return {
+            "status": "rejected",
+            "execution_status": "not_executable",
+            "executed": False,
+        }
+
+    result = execute_approved_export(
+        approval_id=approval_id,
+        tenant_id=p.tenant,
+        requester=row["requester"],
+        groups=p.groups,
+    )
+
+    return {
+        "status": "approved",
+        "execution_status": result["execution_status"],
+        "executed": result["execution_status"] == "succeeded",
+        "message": result.get("execution_error"),
+    }
+
+
+@app.get("/api/approvals/{approval_id}")
+def approval_status(
+    approval_id: uuid.UUID,
+    p: Principal = Depends(principal),
+):
+    with connection() as conn:
+        row = conn.execute(
+            """
+            SELECT id, requester, status, action_type,
+                   execution_status, execution_error, execution_result
+            FROM approvals
+            WHERE id = %s
+              AND tenant_id = %s
+              AND requester = %s
+            """,
+            (approval_id, p.tenant, p.subject),
+        ).fetchone()
+
+        if not row:
+            raise HTTPException(404, "Approval not found")
+
+        response = {
+            "id": str(row["id"]),
+            "status": row["status"],
+            "action_type": row["action_type"],
+            "execution_status": row["execution_status"],
+            "execution_error": row["execution_error"],
+            "download_url": None,
+            "document": None,
+        }
+
+        if (
+            row["status"] != "approved"
+            or row["action_type"] != "document_export"
+            or row["execution_status"] != "succeeded"
+        ):
+            return response
+
+        metadata = row["execution_result"] or {}
+
+        document = conn.execute(
+            """
+            SELECT id, title, s3_key, current_version
+            FROM documents
+            WHERE id = %s
+              AND tenant_id = %s
+              AND status = 'ready'
+              AND s3_key = %s
+              AND current_version = %s
+              AND (
+                  allowed_groups && %s::text[]
+                  OR owner_sub = %s
+              )
+            """,
+            (
+                metadata.get("document_id"),
+                p.tenant,
+                metadata.get("s3_key"),
+                metadata.get("version"),
+                list(p.groups),
+                p.subject,
+            ),
+        ).fetchone()
+
+    if not document:
+        response["execution_status"] = "document_unavailable"
+        response["execution_error"] = (
+            "The exported document is no longer available to this requester."
+        )
+        return response
+
+    safe_filename = (
+        Path(document["title"]).name
+        .replace('"', "")
+        .replace("\r", "")
+        .replace("\n", "")
+    )
+
+    try:
+        download_url = client("s3").generate_presigned_url(
+            "get_object",
+            Params={
+                "Bucket": settings().s3_bucket,
+                "Key": document["s3_key"],
+                "ResponseContentDisposition": (
+                    f'attachment; filename="{safe_filename}"'
+                ),
+            },
+            ExpiresIn=300,
+        )
+    except Exception as exc:
+        raise HTTPException(
+            502, "Could not generate the document download link."
+        ) from exc
+
+    response["download_url"] = download_url
+    response["document"] = {
+        "id": str(document["id"]),
+        "title": document["title"],
+        "version": document["current_version"],
+    }
+
+    return response
 
 
 @app.get("/api/admin/guardrails")

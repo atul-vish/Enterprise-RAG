@@ -193,7 +193,7 @@ async function ask(text){
     const status=result.status||'answered';
     let label='Response received';
 
-    if(status==='pending_approval')label='Pending administrator approval';
+    if(status==='pending_approval')label='Approval request submitted';
     else if(status==='guardrail_blocked')label='Blocked by guardrails';
     else if(status==='no_evidence')label='No supporting evidence';
     else if(status==='insufficient_evidence')label='Insufficient evidence';
@@ -211,12 +211,53 @@ async function ask(text){
     if(status==='pending_approval'){
       const approval=document.createElement('div');
       approval.className='hbox';
-      approval.innerHTML=
-        '<button class="bt go" type="button">Review approval request ?</button>'+
-        '<span class="tag warn">Human in the loop</span>';
 
-      $('button',approval).addEventListener('click',()=>tab('approvals'));
-      b.append(approval);
+      const review=document.createElement('button');
+      review.className='bt go';
+      review.type='button';
+      review.textContent='Review approval request';
+
+      review.addEventListener('click',()=>tab('approvals'));
+
+      const statusBox=document.createElement('div');
+      statusBox.className='hbox';
+
+      const tag=document.createElement('span');
+      tag.className='tag warn';
+      tag.textContent='Human in the loop';
+
+      approval.append(review, tag);
+      b.append(approval, statusBox);
+
+      if(result.approval_id){
+        monitorApproval(result.approval_id, statusBox, finalResult=>{
+          let finalLabel = 'Approval status updated';
+
+          if(finalResult.execution_status === 'succeeded'){
+            finalLabel = 'Export completed successfully.';
+          }else if(finalResult.status === 'rejected'){
+            finalLabel = 'Your request was rejected.';
+          }else if(finalResult.execution_status === 'failed'){
+            finalLabel = 'The handbook export failed.';
+          }else if(finalResult.execution_status === 'not_executable'){
+            finalLabel = 'This requested action cannot be executed.';
+          }else if(finalResult.execution_status === 'document_unavailable'){
+            finalLabel = 'The requested document is no longer available.';
+          }
+
+          textEl.textContent = finalLabel;
+
+          stepsEl.innerHTML =
+            `<span class="stp done"><i></i>${esc(finalLabel)}</span>`;
+
+          approval.remove();
+
+          const elapsed = ((performance.now() - started) / 1000).toFixed(2);
+          trace.textContent = `${finalLabel} ? Completed in ${elapsed}s`;
+        });
+      }else{
+        statusBox.textContent='Approval ID was not returned by the backend.';
+      }
     }
 
     const elapsed=((performance.now()-started)/1000).toFixed(2);
@@ -242,6 +283,144 @@ async function ask(text){
     wb.scrollTop=wb.scrollHeight;
     send.disabled=false;
   }
+}
+
+
+async function fetchApprovalStatus(approvalId){
+  const response = await fetch(
+    `/api/approvals/${encodeURIComponent(approvalId)}`
+  );
+
+  const result = await response.json();
+
+  if(!response.ok){
+    throw new Error(
+      typeof result.detail === 'string'
+        ? result.detail
+        : `Status check failed (HTTP ${response.status}).`
+    );
+  }
+
+  return result;
+}
+
+function renderApprovalResult(result, container){
+  container.replaceChildren();
+
+  const status = document.createElement('span');
+  status.className = 'tag';
+
+  if(result.execution_status === 'succeeded'){
+    if (
+      typeof result.download_url === 'string' &&
+      result.download_url.trim().length > 0
+    ) {
+      const link = document.createElement('a');
+      link.className = 'bt go';
+      link.href = result.download_url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Download handbook';
+      container.append(link);
+    } else {
+      status.classList.add('warn');
+      status.textContent = 'Export completed, but download link is unavailable';
+      container.append(status);
+    }
+
+    return true;
+  }
+
+  if(result.status === 'rejected'){
+    status.classList.add('bad');
+    status.textContent = 'Request rejected';
+  }else if(result.execution_status === 'failed'){
+    status.classList.add('bad');
+    status.textContent = 'Export failed';
+  }else if(result.execution_status === 'not_executable'){
+    status.classList.add('bad');
+    status.textContent = 'Action not executable';
+  }else if(result.execution_status === 'document_unavailable'){
+    status.classList.add('bad');
+    status.textContent = 'Document unavailable';
+  }else{
+    status.classList.add('warn');
+    status.textContent = 'Awaiting administrator approval';
+  }
+
+  container.append(status);
+
+  if(result.execution_error){
+    const message = document.createElement('span');
+    message.className = 'trace';
+    message.textContent = result.execution_error;
+    container.append(message);
+  }
+
+  return [
+    'rejected',
+    'failed',
+    'not_executable',
+    'document_unavailable'
+  ].includes(result.execution_status) || result.status === 'rejected';
+}
+
+async function monitorApproval(approvalId, container, onComplete=null){
+  let finished = false;
+
+  for(let attempt = 0; attempt < 30; attempt++){
+    try{
+      const result = await fetchApprovalStatus(approvalId);
+
+      finished = renderApprovalResult(result, container);
+
+      if(finished){
+        if(typeof onComplete === 'function') onComplete(result);
+        return;
+      }
+
+    }catch(error){
+      container.textContent = `Unable to check approval: ${error.message}`;
+      return;
+    }
+
+    await sleep(2000);
+  }
+
+  const note = document.createElement('span');
+  note.className = 'trace';
+  note.textContent = 'Still awaiting a decision. You can check again later.';
+
+  const button = document.createElement('button');
+  button.className = 'bt';
+  button.type = 'button';
+  button.textContent = 'Check status';
+
+  button.onclick = async()=>{
+    button.disabled = true;
+    button.textContent = 'Checking...';
+
+    try{
+      const result = await fetchApprovalStatus(approvalId);
+      const done = renderApprovalResult(result, container);
+
+      if(done && typeof onComplete === 'function'){
+        onComplete(result);
+      }
+
+      if(!done){
+        container.append(note, button);
+        button.disabled = false;
+        button.textContent = 'Check status';
+      }
+    }catch(error){
+      button.disabled = false;
+      button.textContent = 'Retry status check';
+      toast(error.message);
+    }
+  };
+
+  container.append(note, button);
 }
 
 function renderMarkdown(value){
@@ -361,7 +540,9 @@ function renderApprovals(){
     <article class="appr" data-id="${esc(String(a.id))}">
 
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <span class="tag bad">Sensitive request</span>
+        <span class="tag ${a.action_type==='document_export'?'ok':'bad'}">
+          ${a.action_type==='document_export'?'Handbook export':'Not executable'}
+        </span>
         <span class="tag warn">Awaiting admin</span>
       </div>
 
@@ -389,6 +570,27 @@ function renderApprovals(){
   $('#history').innerHTML=history.map(a=>{
 
     const approved=a.status==='approved';
+    const execution=a.execution_status||'not_started';
+
+    let executionLabel='Not executed';
+    let executionClass='warn';
+
+    if(execution==='succeeded'){
+      executionLabel='Export completed';
+      executionClass='ok';
+    }else if(execution==='failed'){
+      executionLabel='Execution failed';
+      executionClass='bad';
+    }else if(execution==='not_executable'){
+      executionLabel='Not executable';
+      executionClass='bad';
+    }else if(execution==='running'){
+      executionLabel='Execution running';
+      executionClass='warn';
+    }else if(execution==='document_unavailable'){
+      executionLabel='Document unavailable';
+      executionClass='bad';
+    }
 
     return `
       <div class="drow">
@@ -397,21 +599,35 @@ function renderApprovals(){
 
         <div>
           <h4>${esc(String(a.question||'Approval request'))}</h4>
+
           <p>
             Requested by ${esc(String(a.requester||'Unknown'))}
-            · ${esc(approvalDate(a.created_at))}
+            ? ${esc(approvalDate(a.created_at))}
           </p>
+
           <p>
             Reviewed by ${esc(String(a.reviewer||'Unknown'))}
-            · ${esc(approvalDate(a.reviewed_at))}
+            ? ${esc(approvalDate(a.reviewed_at))}
           </p>
+
+          <p>
+            Action: ${esc(String(a.action_type||'unknown'))}
+          </p>
+
+          ${a.execution_error
+            ?`<p>${esc(String(a.execution_error))}</p>`
+            :''}
         </div>
 
-        <span class="tag ${approved?'ok':'bad'}">
-          ${esc(String(a.status))}
-        </span>
+        <div class="approval-statuses">
+          <span class="tag ${approved?'ok':'bad'}">
+            ${esc(String(a.status))}
+          </span>
 
-        <span></span>
+          <span class="tag ${executionClass}">
+            ${esc(executionLabel)}
+          </span>
+        </div>
 
       </div>
     `;
@@ -465,9 +681,17 @@ function renderApprovals(){
 
         await loadApprovals();
 
-        toast(
-          `Decision recorded: ${result.status}. Requested action was not executed.`
-        );
+        if(result.status==='rejected'){
+          toast('Approval rejected. No action was executed.');
+        }else if(result.execution_status==='succeeded'){
+          toast('Approved. Handbook export completed successfully.');
+        }else if(result.execution_status==='not_executable'){
+          toast('Approved, but this action is not executable.');
+        }else if(result.execution_status==='failed'){
+          toast('Approved, but handbook export failed.');
+        }else{
+          toast(`Decision recorded: ${result.status}. Execution: ${result.execution_status}.`);
+        }
 
       }catch(error){
 

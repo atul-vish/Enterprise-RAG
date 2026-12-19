@@ -224,6 +224,7 @@ __marimo__/
 
 # PostgreSQL session files
 rag-postgrel.session.sql
+tests/
 test/
 config_test.py
 llm.py.backup
@@ -236,3 +237,5 @@ index.html.before-it-security-backup
 # Local environment backups
 .env.backup
 .env.backup.*
+
+infra/migrations/

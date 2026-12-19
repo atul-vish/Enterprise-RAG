@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS audit_events (
     id bigserial PRIMARY KEY,
     actor text NOT NULL,
     tenant_id text NOT NULL,
-    event_action text NOT NULL,
+    action text NOT NULL,
     detail jsonb NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -44,6 +44,11 @@ CREATE TABLE IF NOT EXISTS approvals (
     requester text NOT NULL,
     question text NOT NULL,
     status text NOT NULL DEFAULT 'pending',
+    action_type text NOT NULL DEFAULT 'unsupported_action',
+    execution_status text NOT NULL DEFAULT 'not_started',
+    execution_result jsonb,
+    execution_error text,
+    executed_at timestamptz,
     reviewer text,
     created_at timestamptz NOT NULL DEFAULT now(),
     reviewed_at timestamptz
@@ -51,6 +56,9 @@ CREATE TABLE IF NOT EXISTS approvals (
 
 CREATE INDEX IF NOT EXISTS approvals_tenant_idx
 ON approvals (tenant_id, status);
+
+CREATE INDEX IF NOT EXISTS approvals_execution_idx
+ON approvals (tenant_id, execution_status, created_at DESC);
 
 -- Persistent short-term conversation memory (Aurora, no local database).
 CREATE TABLE IF NOT EXISTS chat_messages (

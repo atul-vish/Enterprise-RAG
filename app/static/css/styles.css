@@ -273,3 +273,12 @@ html,body{height:100%;overflow:hidden}
 *::-webkit-scrollbar-button{display:none;width:0;height:0}
 *::-webkit-scrollbar-thumb{background:rgba(46,139,255,.32);border-radius:99px;border:2px solid transparent;background-clip:content-box;transition:background .2s}
 *::-webkit-scrollbar-thumb:hover{background:rgba(18,181,166,.6);background-clip:content-box}
+
+/* Approval history status badges */
+.approval-statuses{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  align-items:center;
+  justify-content:flex-start;
+}
