@@ -11,6 +11,7 @@ _EMPLOYEE = frozenset(
     {
         "chat",
         "feedback.submit",
+        "approvals.submit",
         "approvals.read_own",
     }
 )
@@ -38,3 +39,6 @@ PERMISSIONS: dict[Role, frozenset[str]] = {
 
 def has_permission(role: Role, permission: str) -> bool:
     return permission in PERMISSIONS.get(role, frozenset())
+
+
+ROLE_PERMISSIONS = PERMISSIONS

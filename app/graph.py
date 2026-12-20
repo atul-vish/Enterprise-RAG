@@ -11,7 +11,7 @@ from app.llm import answer
 from app.embeddings import embed_query
 from app.vector import search
 from app.config import settings
-from app.guardrails import check_input, check_output
+from app.guardrails import check_input, check_output, check_evidence
 
 # ============================================================
 # CONFIGURATION
@@ -460,7 +460,7 @@ def generate(s):
             passages.append(
                 f'Page {chunk["page"]}, '
                 f'Chunk {chunk["chunk_index"]}:\n'
-                f'{chunk["text"]}'
+                f'{check_evidence(chunk["text"])}'
             )
 
         evidence_blocks.append(header + "\n" + "\n\n".join(passages))
