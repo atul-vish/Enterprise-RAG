@@ -1,681 +1,267 @@
-<!-- ================================================== -->
-<!-- PROJECT BANNER / THUMBNAIL -->
-<!-- ================================================== -->
-
 <div align="center">
 
-# Enterprise RAG Platform
+# Enterprise RAG
 
-### Secure, Evidence-Grounded AI Knowledge Assistant with Multi-Tenant Access Control & Human-in-the-Loop Workflows
+**Version-aware, permission-filtered question answering over company policy documents, with guardrails and human approval for exports.**
 
-<img src="assets/enterprise-rag-thumbnail.png" alt="Enterprise RAG Platform - Project Thumbnail" width="100%"/>
+<img src="assets/enterprise-rag-thumbnail.png" alt="Enterprise RAG interface preview" width="100%"/>
 
-<br/>
+[**Live demo**](https://enterprise-rag-delta-seven.vercel.app) · [**Demo video**](assets/Demo-video.mp4) · [**Quick start**](#quick-start) · [**Architecture**](#architecture)
 
-[![Live Demo](https://img.shields.io/badge/Live_Demo-Visit_Project-00C853?style=for-the-badge&logo=vercel&logoColor=white)](https://enterprise-rag-delta-seven.vercel.app)
-[![GitHub](https://img.shields.io/badge/GitHub-Source_Code-181717?style=for-the-badge&logo=github)](https://github.com/atul-vish/Enterprise-RAG)
-
-<br/>
-
-[![Python](https://img.shields.io/badge/Python-3.13-blue?logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Pinecone](https://img.shields.io/badge/Vector_DB-Pinecone-000000)](https://www.pinecone.io/)
-[![AWS](https://img.shields.io/badge/Cloud-AWS-FF9900?logo=amazonaws&logoColor=white)](https://aws.amazon.com/)
-[![Docker](https://img.shields.io/badge/Docker-Containerized-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
-[![Tests](https://img.shields.io/badge/Tests-41_Passed-success)](#testing-and-code-quality)
+![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C)
+![Pinecone](https://img.shields.io/badge/Pinecone-000000)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue)](LICENSE)
 
 </div>
 
 ---
 
-## Overview
+## Why this project
 
-**Enterprise RAG** is a full-stack, security-aware Retrieval-Augmented Generation (RAG) platform designed to transform organizational documents into an intelligent, conversational knowledge system.
+A basic "chat with your PDF" app retrieves similar text and hopes the model behaves. Company policy questions need more than that:
 
-Unlike conventional PDF chatbots and basic RAG implementations, this project focuses on the engineering challenges of building enterprise-oriented AI applications.
-
-It combines LLM-powered question answering, semantic vector retrieval, document-level authorization, multi-tenant data isolation, deterministic security guardrails, and Human-in-the-Loop (HITL) approval workflows.
-
-The system ensures that users can retrieve information only from documents within their authorized scope, receive evidence-grounded answers, and request sensitive operations through controlled approval workflows.
-
-### Core Objectives
-
-- Build an end-to-end document ingestion and retrieval pipeline.
-- Generate context-aware answers grounded in organizational knowledge.
-- Enforce tenant-level and document-level access restrictions.
-- Prevent unsupported answers through evidence-based retrieval and abstention.
-- Introduce Human-in-the-Loop approval for sensitive operations.
-- Maintain traceable records of approvals, executions, and security events.
-- Design modular backend infrastructure suitable for further production hardening.
-
----
-
-## Key Features
-
-### 1. Intelligent Document Ingestion Pipeline
-
-A complete document processing workflow that transforms uploaded organizational documents into searchable knowledge.
-
-**Capabilities:**
-
-- Secure document upload initialization using AWS S3 presigned URLs.
-- Document metadata and lifecycle management through PostgreSQL.
-- Automated document text extraction and processing.
-- Intelligent text chunking.
-- Embedding generation using FastEmbed.
-- Vector indexing and storage in Pinecone.
-- Document processing and readiness status tracking.
-- Version-aware document metadata management.
-
-**Engineering highlight:** Separates original document storage, application metadata, and vector representations instead of storing everything in a single system.
-
-### 2. Evidence-Grounded Retrieval-Augmented Generation
-
-An end-to-end RAG pipeline that retrieves relevant organizational information before generating responses.
-
-**Retrieval workflow:**
-
-1. Receive a natural-language query.
-2. Identify the requesting user's authorized document scope.
-3. Retrieve relevant chunks from Pinecone.
-4. Construct a context-grounded prompt.
-5. Generate an answer using the configured LLM.
-6. Return the response with supporting document references.
-
-**Key capabilities:**
-
-- Semantic vector search.
-- Context-aware answer generation.
-- Source-backed responses.
-- Document and version-aware references.
-- Evidence sufficiency checks.
-- Abstention when supporting information is unavailable.
-
-**Engineering highlight:** The system prioritizes verifiable document evidence instead of allowing the LLM to present unsupported assumptions as organizational facts.
-
-### 3. Multi-Tenant Architecture & Document-Level Access Control
-
-Security is integrated into the application's retrieval and authorization workflows.
-
-The platform maintains:
-
-- Tenant identifiers.
-- Document ownership metadata.
-- Allowed-group metadata.
-- Document version information.
-- Requester identity and group context.
-
-**Access-control capabilities:**
-
-- Tenant-scoped database queries.
-- Document ownership validation.
-- Group-based document visibility.
-- Requester-specific authorization checks.
-- Restricted document retrieval.
-- Protected application operations.
-
-This architecture helps prevent unauthorized users from accessing documents outside their permitted organizational scope.
-
-### 4. Role-Based Access & Protected Workflows
-
-The application separates ordinary document interactions from privileged administrative operations.
-
-Protected operations use permission-based authorization rather than relying exclusively on frontend visibility.
-
-The permission model covers:
-
-- Document management.
-- Document reading.
-- Conversational access.
-- Feedback submission.
-- Metrics access.
-- Approval review and decisions.
-- Requester-specific approval access.
-- Guardrail monitoring.
-
-**Engineering highlight:** Authorization is enforced at the backend, ensuring that hiding a frontend button is never treated as a security boundary.
-
-### 5. Human-in-the-Loop (HITL) Approval System
-
-One of the most important features of this project is its Human-in-the-Loop architecture.
-
-Instead of automatically executing every sensitive request, the system routes supported operations through an administrator approval process.
-
-**Approval lifecycle:**
-
-```text
-       User Request
-            |
-            v
-    Request Classification
-            |
-            v
-      Approval Required?
-            |
-       +----+----+
-       |         |
-      No        Yes
-       |         |
-       v         v
-   Normal RAG  Create Approval
-    Response     Request
-                   |
-                   v
-             Pending Review
-                   |
-                   v
-           Administrator Review
-                   |
-             +-----+-----+
-             |           |
-           Reject      Approve
-             |           |
-             v           v
-          Rejected   Validate Request
-                         |
-                         v
-                  Execute Supported
-                       Action
-                         |
-                         v
-                  Record Execution
-                         |
-                         v
-                  Authorized Access
-```
-
-**Implemented capabilities:**
-
-- Approval request creation.
-- Administrator approval and rejection.
-- Tenant and requester validation.
-- Document ownership and group-access verification.
-- Document readiness and version validation.
-- S3 object existence verification.
-- Atomic execution claiming to prevent duplicate execution.
-- Execution status and error tracking.
-- Short-lived, authorized download URL generation.
-
-**Secure export mechanism:**
-
-The currently supported sensitive operation is controlled document export.
-
-Download URLs are generated only after successful execution and authorization checks. They are short-lived and are not stored as permanent database credentials.
-
-Unsupported actions are explicitly marked as non-executable.
-
-### 6. Security Guardrails
-
-Security controls are implemented across document retrieval, application operations, and sensitive workflows.
-
-**Implemented controls:**
-
-- Tenant-scoped database access.
-- Document-level authorization.
-- Permission-based administrative access.
-- Requester-scoped approval visibility.
-- Document version validation.
-- S3 object verification.
-- Duplicate-execution prevention.
-- Sensitive-input and sensitive-output guardrail handling.
-- Protected approval decisions.
-- Short-lived S3 presigned download URLs.
-
-The platform also exposes guardrail monitoring information for recorded sensitive-input and sensitive-output events.
-
-### 7. Auditability & Operational Visibility
-
-Important application operations are recorded to support traceability and operational review.
-
-Tracked events include:
-
-- Document-related operations.
-- Approval requests.
-- Administrator decisions.
-- Export execution outcomes.
-- Guardrail events.
-
-Approval status and execution status are maintained separately.
-
-This distinction ensures that an approved operation is not automatically treated as a successfully completed operation.
-
----
-
-## System Architecture
-
-The application follows a modular architecture that separates the frontend, API layer, application database, object storage, and vector retrieval infrastructure.
-
-```text
-                  ┌─────────────────────────┐
-                  │      Web Interface      │
-                  │   HTML / CSS / JS       │
-                  └────────────┬────────────┘
-                               |
-                               v
-                  ┌─────────────────────────┐
-                  │       FastAPI           │
-                  │                         │
-                  │  Authentication Context│
-                  │  Authorization / ACL    │
-                  │  Document Management    │
-                  │  RAG Orchestration       │
-                  │  Approval Workflows     │
-                  └────────────┬────────────┘
-                               |
-             ┌─────────────────┼─────────────────┐
-             |                 |                 |
-             v                 v                 v
-      ┌──────────────┐  ┌──────────────┐  ┌──────────────┐
-      │  PostgreSQL  │  │    AWS S3    │  │   RAG Engine │
-      │              │  │              │  │              │
-      │ Documents    │  │ Original     │  │ Text Extract │
-      │ Tenants      │  │ Documents    │  │ Chunking     │
-      │ Approvals    │  │              │  │ Embeddings   │
-      │ Audit Events │  │ Presigned    │  │ Retrieval    │
-      │ Execution    │  │ URLs         │  │ Generation   │
-      └──────────────┘  └──────────────┘  └──────┬───────┘
-                                                 |
-                                                 v
-                                      ┌──────────────────┐
-                                      │     Pinecone     │
-                                      │                  │
-                                      │ Vector Index     │
-                                      │ Tenant Namespace │
-                                      │ Semantic Search  │
-                                      └──────────────────┘
-```
-
-### Architecture Responsibilities
-
-| Component | Responsibility |
+| Problem | How it is handled here |
 |---|---|
-| FastAPI | Backend API and application orchestration |
-| PostgreSQL | Application metadata, approvals, and audit records |
-| AWS S3 | Original document storage |
-| Pinecone | Vector storage and semantic retrieval |
-| FastEmbed | Local embedding generation |
-| LLM Integration | Context-grounded answer generation |
-| HTML / CSS / JavaScript | Frontend interface |
-| Docker | Application containerization |
-| Pytest | Automated testing |
-| Ruff | Code quality and linting |
+| Old and new policy versions contradict each other | The question is classified as current, historical or comparison, and retrieval is filtered to match |
+| Not everyone may read every document | An access filter is applied **inside** the vector query, so restricted chunks never reach the model |
+| Models fill gaps with plausible guesses | Structured output with an explicit `insufficient_evidence` state, plus citation validation |
+| Documents and users can carry prompt injection | Input, evidence and output guardrails |
+| Some requests should not run automatically | Export requests wait for an approver, then execute at most once |
 
----
+## Features
 
-## Technology Stack
+- **LangGraph pipeline:** `guard → retrieve → generate → validate`, with a separate no-evidence path that skips the LLM.
+- **Version-aware retrieval:** "As of 15 March 2024, how many office days were required?" resolves to the version in force on that date.
+- **Citations you can check:** each source carries document ID, version, status, classification, effective date, pages and an excerpt.
+- **Role-based access:** guest, employee and executive roles, enforced by FastAPI dependencies rather than by hiding buttons.
+- **Signed sessions:** HMAC-signed, HTTP-only cookies, constant-time credential checks and failed-login throttling.
+- **Human-in-the-loop export:** approval, atomic execution claim, storage verification and a 5-minute presigned download URL.
+- **Conversation memory:** the last 6 turns, stored in PostgreSQL and private to their owner.
+- **Audit trail:** logins, uploads, approvals, exports and blocked requests.
+- **Privacy-preserving tracing:** optional Rius telemetry that never captures prompts or answers.
 
-| Category | Technologies |
-|---|---|
-| Programming Language | Python 3.13 |
-| Backend Framework | FastAPI |
-| Frontend | HTML, CSS, JavaScript |
-| Database | PostgreSQL |
-| Database Driver | Psycopg |
-| Object Storage | AWS S3 |
-| Vector Database | Pinecone |
-| Embedding Framework | FastEmbed |
-| Embedding Model | BAAI/bge-small-en-v1.5 |
-| Embedding Dimension | 384 |
-| LLM Integration | Configured language model |
-| Cloud Infrastructure | AWS |
-| Containerization | Docker, Docker Compose |
-| Testing | Pytest |
-| Code Quality | Ruff |
-| CI/CD | GitHub Actions |
-| Version Control | Git, GitHub |
+## Architecture
 
----
-
-## Project Structure
-
-```text
-Enterprise-RAG/
-│
-├── app/
-│   ├── main.py
-│   ├── approval_actions.py
-│   │
-│   ├── static/
-│   │   ├── css/
-│   │   │   └── styles.css
-│   │   └── js/
-│   │       └── app.js
-│   │
-│   └── templates/
-│       └── index.html
-│
-├── worker/
-│
-├── infra/
-│   ├── schema.sql
-│   └── migrations/
-│       ├── 001_approval_execution.sql
-│       └── 002_disable_legacy_execution.sql
-│
-├── tests/
-│   ├── test_approval_actions.py
-│   └── test_approval_api.py
-│
-├── .github/
-│   └── workflows/
-│       └── ci.yml
-│
-├── Dockerfile
-├── docker-compose.yml
-├── requirements.txt
-├── requirements-dev.txt
-├── .env.example
-├── .gitignore
-└── README.md
+```mermaid
+flowchart LR
+    UI["Web UI<br/>HTML · CSS · JS"] --> API["FastAPI<br/>sessions · RBAC · guardrails"]
+    API --> G["LangGraph<br/>RAG pipeline"]
+    API --> PG[("PostgreSQL<br/>documents · approvals<br/>chat · audit")]
+    API --> S3[("AWS S3<br/>original files")]
+    G --> E["FastEmbed<br/>bge-small-en-v1.5"]
+    G --> V[("Pinecone<br/>per-tenant namespace")]
+    G --> L["Groq<br/>gpt-oss-120b"]
 ```
 
-*This tree highlights the primary application, infrastructure, and testing components.*
+The hosted setup serves the static frontend from **Vercel**, which proxies `/api/*` to the FastAPI service on **Render**.
 
----
+### Query pipeline
 
-## Getting Started
+```mermaid
+flowchart LR
+    Q([Question]) --> A[Input guardrail]
+    A --> R["Retrieve<br/>ACL · relevance · version filters"]
+    R -->|no passages| N[Abstain]
+    R -->|passages| M["Generate<br/>strict JSON schema"]
+    M --> V["Validate<br/>secrets · citations"]
+    V --> O([Answer + sources])
+```
 
-Follow these steps to run Enterprise RAG locally.
+| Setting | Value |
+|---|---|
+| Embeddings | `BAAI/bge-small-en-v1.5`, 384 dimensions, run locally on CPU |
+| Similarity | Cosine |
+| Chunking | 1,200 characters with 180 overlap |
+| Candidates | Top 10, minimum score 0.25 |
+| Context sent to the LLM | Up to 5 documents, 2 chunks each |
+| Generation | Temperature 0.1, strict JSON schema |
 
-### Prerequisites
+### Design decisions
 
-Make sure you have:
+- **Filter at retrieval, not after generation.** A document the model never sees cannot be leaked by it.
+- **Group evidence by document, version and status.** Two versions of a policy never share a citation.
+- **Rules for version intent.** Regex routing is predictable and testable. The trade-off is that unusual phrasing falls back to current policy.
+- **Fail closed on citations.** One invalid citation index discards the whole source list and marks the answer `unverified`.
+- **Keep approval and execution state separate.** "Approved" does not mean "succeeded".
 
-- Python 3.13
-- Git
-- Docker Desktop
-- AWS account with appropriate S3 permissions
-- PostgreSQL database
-- Pinecone account and index
+## Security model
 
-### 1. Clone the Repository
+| Role | Chat | Feedback | Request export | Manage documents | Approve and view metrics |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Guest | ✅ | ✅ | — | — | — |
+| Employee | ✅ | ✅ | ✅ | — | — |
+| Executive | ✅ | ✅ | ✅ | ✅ | ✅ |
+
+- **Input:** normalizes zero-width characters, spaced letters and leetspeak before matching injection, secret-extraction and jailbreak patterns.
+- **Evidence:** passages are marked as untrusted, and lines imitating prompt sections are defused.
+- **Output:** answers containing keys, tokens, private keys or connection strings are blocked.
+- **Actions:** only an explicit "export the handbook" request is executable. Every other action type is recorded as non-executable.
+
+These guardrails are pattern-based. They reduce risk but do not guarantee protection against prompt injection.
+
+## Quick start
+
+**You need:** Python 3.13, a PostgreSQL database, a [Pinecone](https://www.pinecone.io/) API key, a [Groq](https://console.groq.com/) API key and an AWS S3 bucket.
+
+### 1. Install
 
 ```bash
 git clone https://github.com/atul-vish/Enterprise-RAG.git
-
 cd Enterprise-RAG
-```
-
-### 2. Create a Virtual Environment
-
-**Windows PowerShell:**
-
-```powershell
 python -m venv .venv
-
-.\.venv\Scripts\Activate.ps1
-```
-
-### 3. Install Dependencies
-
-```powershell
-python -m pip install --upgrade pip
-
+source .venv/bin/activate        # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-
-pip install -r requirements-dev.txt
 ```
 
-### 4. Configure Environment Variables
+### 2. Configure
 
-Create a `.env` file in the project root.
+Create a `.env` file in the project root:
 
-Use `.env.example` as your configuration reference.
+```env
+# LLM
+GROQ_API_KEY=
 
-Configure the required services:
+# Vector database
+PINECONE_API_KEY=
+PINECONE_INDEX_NAME=enterprise-rag
+PINECONE_CLOUD=aws
+PINECONE_REGION=us-east-1
+# Required: must match the embedding model
+EMBED_DIM=384
 
-| Configuration | Purpose |
-|---|---|
-| Database connection | PostgreSQL connectivity |
-| AWS credentials | S3 operations |
-| AWS region | AWS service configuration |
-| S3 bucket | Document storage |
-| Pinecone API key | Vector database access |
-| Pinecone index | Vector index configuration |
-| LLM configuration | Language model access |
+# Database and storage
+DATABASE_URL=
+AWS_REGION=
+S3_BUCKET=
+# Leave both keys empty to use the default AWS credential chain
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
 
-Use the exact environment variable names defined in the project configuration.
-
-**Important:** Never commit API keys, cloud credentials, `.env` files, or presigned URLs to GitHub.
-
-### 5. Initialize the Database
-
-Apply the base schema:
-
-```text
-infra/schema.sql
+# Login (SESSION_SECRET: a long random string)
+SESSION_SECRET=
+EMPLOYEE_ID=
+EMPLOYEE_PASSWORD=
+EXECUTIVE_ID=
+EXECUTIVE_PASSWORD=
+# Use workspace,guest to let guests search the sample corpus
+GUEST_GROUPS=guest
 ```
 
-For an existing database, apply migrations in order:
+Optional: `GROQ_MODEL`, `MIN_RELEVANCE`, `MEMORY_TURNS`, `HITL_ENABLED`, `MAX_UPLOAD_BYTES`, `RIUS_API_KEY`.
 
-```text
-infra/migrations/001_approval_execution.sql
-
-infra/migrations/002_disable_legacy_execution.sql
-```
-
-**Migration warning:** Migration `002_disable_legacy_execution.sql` is a one-time historical-data migration. It disables legacy approval records and must not be rerun against a database containing new approval requests.
-
-### 6. Start the Application
-
-```powershell
-python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-```
-
-Open the application:
-
-```text
-http://127.0.0.1:8000
-```
-
-Interactive API documentation:
-
-```text
-http://127.0.0.1:8000/docs
-```
-
-### 7. Run Using Docker
-
-Build the Docker image:
+### 3. Initialize and load the sample data
 
 ```bash
-docker build -t enterprise-rag:latest .
+python scripts/init_db.py
+python -m worker.ingest_local            # dry run: shows what would be indexed
+python -m worker.ingest_local --upload   # embed and index into Pinecone
 ```
 
-Start the application:
+### 4. Run
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Open <http://127.0.0.1:8000>. API docs are at <http://127.0.0.1:8000/api/docs>.
+
+### Docker
 
 ```bash
 docker compose up --build -d
-```
-
-Check running containers:
-
-```bash
-docker compose ps
-```
-
-View application logs:
-
-```bash
 docker compose logs -f enterprise-rag
 ```
 
-Stop the application:
+The image contains the application only. Run the database and sample-data steps from your host.
+
+## Sample corpus
+
+[`Dummy Dataset/`](<Dummy Dataset/README.md>) contains 12 fictional policies for "Meridian Axis Technologies" (10 current, 2 superseded). It is built to stress version conflicts, multi-document answers, restricted documents, unanswerable questions and stale metadata.
+
+Try these:
+
+- *How many days of Privilege Leave does an employee in India get each year?*
+- *As of 15 March 2024, how many office days per week were required?*
+- *How did the work-from-anywhere allowance change in the revised hybrid policy?*
+
+Two confidential documents are indexed for roles that no demo login holds by default, so they are not retrievable in the demo.
+
+The corpus includes a [28-question evaluation set](<Dummy Dataset/evaluation/eval_questions.json>). An automated scoring harness is not yet included, so no accuracy figures are claimed here.
+
+## API
+
+| Method | Endpoint | Access |
+|---|---|---|
+| `POST` | `/api/auth/login`, `/api/auth/guest` | Public |
+| `POST` | `/api/chat` | All roles |
+| `GET` | `/api/conversations/{id}/messages` | Owner |
+| `POST` | `/api/feedback` | All roles |
+| `GET` | `/api/approvals/mine`, `/api/approvals/{id}` | Requester |
+| `GET` | `/api/documents` | Executive |
+| `POST` | `/api/documents/uploads`, `/api/documents/complete` | Executive |
+| `GET` | `/api/approvals` | Executive |
+| `POST` | `/api/approvals/{id}/decision` | Executive |
+| `GET` | `/api/admin/metrics`, `/api/admin/guardrails` | Executive |
+| `GET` | `/health/live`, `/health/ready` | Public |
+
+## Project structure
+
+```text
+app/
+├── main.py              # API routes
+├── graph.py             # LangGraph RAG pipeline
+├── guardrails.py        # input, evidence and output checks
+├── vector.py            # Pinecone index and ACL-filtered search
+├── embeddings.py        # FastEmbed wrapper
+├── llm.py               # Groq structured generation
+├── approval_actions.py  # export classification and execution
+├── auth/                # roles, sessions, permissions
+└── static/, templates/  # web UI
+worker/                  # upload ingestion and sample-corpus loader
+infra/schema.sql         # database schema
+tests/                   # pytest suite
+Dummy Dataset/           # sample policies and evaluation questions
+```
+
+## Development
 
 ```bash
-docker compose down
+pip install pytest ruff
+pytest tests/ -q
+ruff check app/ worker/ tests/
 ```
 
----
+GitHub Actions is configured to run dependency checks, tests, linting and a Docker build on pushes and pull requests.
 
-## API Endpoints
+## Limitations
 
-The platform exposes REST APIs for document management, RAG conversations, approval workflows, and operational monitoring.
+This is a reference implementation, not a production deployment.
 
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/documents/uploads` | Initialize document upload |
-| POST | `/api/documents/complete` | Complete upload and trigger ingestion |
-| GET | `/api/documents` | Retrieve accessible documents |
-| POST | `/api/chat` | Submit a question to the RAG engine |
-| GET | `/api/approvals` | Retrieve approval information |
-| POST | `/api/approvals/{approval_id}/decision` | Approve or reject a request |
-| GET | `/api/approvals/{approval_id}` | Check approval and execution status |
-| GET | `/api/admin/guardrails` | Retrieve guardrail event information |
+- **Documents and metrics pages are still simulated.** Sign-in, chat and approvals use the backend; use the API to upload documents or read metrics.
+- **Uploads are always treated as current.** They have no effective date or supersede chain, so they are left out of questions about a specific past date.
+- **Demo identity.** One shared login per role and a single workspace. There is no identity provider.
+- **Synchronous ingestion**, with no OCR for scanned PDFs.
+- **In-memory login throttling**, per process, and no rate limit on chat.
+- **No automated RAG evaluation**, load testing or penetration testing yet.
 
-Full interactive documentation is available at `/docs`.
+## Roadmap
 
----
+- [ ] Connect the documents and metrics pages to their APIs
+- [ ] Effective dates and version replacement for uploaded documents
+- [ ] Evaluation harness for retrieval, citation accuracy, abstention and access leakage
+- [ ] Hybrid (keyword + semantic) retrieval and cross-encoder reranking
+- [ ] OIDC single sign-on with per-user groups
+- [ ] Queue-based asynchronous ingestion with OCR
 
-## Testing and Code Quality
+## Author
 
-Reliability and maintainability are important parts of the project.
-
-The repository includes automated tests for application behavior, approval workflows, and execution safeguards.
-
-### Run Automated Tests
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest tests/ -q
-```
-
-### Run Ruff
-
-```powershell
-.\.venv\Scripts\ruff.exe check app/ worker/ tests/
-```
-
-### Check Dependencies
-
-```powershell
-.\.venv\Scripts\python.exe -m pip check
-```
-
-### Validate Frontend JavaScript
-
-```powershell
-node --check app/static/js/app.js
-```
-
-### Latest Validation Results
-
-| Validation | Result |
-|---|---|
-| Automated Tests | 41 Passed |
-| Ruff Linting | Passed |
-| Dependency Consistency | Passed |
-| JavaScript Syntax | Passed |
-| CI/CD Configuration | GitHub Actions Configured |
-
-### Continuous Integration
-
-GitHub Actions automates the following checks:
-
-1. Repository checkout.
-2. Python environment setup.
-3. Dependency installation.
-4. Dependency consistency validation.
-5. Automated test execution.
-6. Ruff linting.
-7. Docker Buildx setup.
-8. Docker image build.
-
-This helps maintain code quality and detect regressions during development.
-
----
-
-## Key Engineering Decisions
-
-Several engineering decisions shaped the architecture of this project.
-
-| Engineering Decision | Why It Matters |
-|---|---|
-| Evidence-grounded generation | Reduces unsupported LLM responses |
-| Separate storage responsibilities | Keeps metadata, original documents, and vectors independently managed |
-| Authorization before retrieval | Prevents unauthorized document access |
-| Permission-based backend controls | Enforces access restrictions beyond frontend visibility |
-| Human approval for sensitive actions | Keeps privileged operations under human supervision |
-| Short-lived download URLs | Reduces exposure of document access credentials |
-| Separate approval and execution states | Improves workflow reliability and traceability |
-| Dedicated execution modules | Makes sensitive workflows easier to test and maintain |
-
----
-
-## Current Limitations
-
-This repository represents an engineering project and demonstration platform. It should not be considered a fully production-hardened enterprise deployment.
-
-Current limitations include:
-
-- Demonstration authentication context is hardcoded and should be replaced with a production identity provider.
-- Production-grade identity federation and credential management require additional implementation.
-- AWS, PostgreSQL, and Pinecone services must be provisioned separately.
-- Production monitoring, distributed tracing, rate limiting, and alerting require further integration.
-- Deployment security, backup policies, disaster recovery, and load testing require environment-specific validation.
-
-The platform should undergo additional security and operational hardening before processing real confidential organizational data.
-
----
-
-## Future Improvements
-
-Planned areas for further engineering development:
-
-- OAuth2 / OpenID Connect authentication.
-- Advanced Role-Based Access Control (RBAC).
-- Attribute-Based Access Control (ABAC).
-- Hybrid retrieval combining semantic and keyword search.
-- Cross-encoder reranking.
-- RAG evaluation using retrieval and generation metrics.
-- Advanced observability and distributed tracing.
-- Distributed asynchronous document ingestion.
-- Automated document lifecycle management.
-- Comprehensive load and penetration testing.
-
----
-
-## Live Demo
-
-Experience the deployed application:
-
-<div align="center">
-
-### Explore Enterprise RAG
-
-[![Launch Application](https://img.shields.io/badge/Launch_Live_Application-00C853?style=for-the-badge&logo=vercel&logoColor=white)](https://enterprise-rag-sukoon2.vercel.app)
-
-[![View Source Code](https://img.shields.io/badge/Explore_Source_Code-181717?style=for-the-badge&logo=github)](https://github.com/atul-vish/Enterprise-RAG)
-
-</div>
-
----
-
-## About the Developer
-
-**Atul Vishwakarma**
-
-AI/ML Engineer | Generative AI | Retrieval-Augmented Generation | Backend Engineering
-
-Interested in designing and building intelligent AI systems that combine LLMs, information retrieval, secure backend architectures, and real-world application engineering.
-
-- GitHub: [@atul-vish](https://github.com/atul-vish)
-- Google Developer Profile: [atul2005](https://g.dev/atul2005)
-
----
+**Atul Vishwakarma**, AI/ML Engineer
+[GitHub](https://github.com/atul-vish) · [Google Developer Profile](https://g.dev/atul2005)
 
 ## License
 
-No open-source license has currently been added to this repository.
-
-Until an appropriate license is included, all rights remain with the copyright holder.
-
----
-
-<div align="center">
-
-### Building Intelligent AI Systems, One Engineering Challenge at a Time.
-
-**If you find this project interesting, consider giving the repository a ⭐**
-
-</div>
+Licensed under the [Apache License 2.0](LICENSE).

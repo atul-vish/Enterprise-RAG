@@ -1,17 +1,17 @@
-﻿import re
-import calendar
-from datetime import date, datetime
+﻿import calendar
+import re
 from collections import OrderedDict
-from typing import TypedDict, Any
+from datetime import date, datetime
+from typing import Any, TypedDict
 
-from langgraph.graph import StateGraph, START, END
+from langgraph.graph import END, START, StateGraph
 
-from app.observability import trace
-from app.llm import answer
-from app.embeddings import embed_query
-from app.vector import search
 from app.config import settings
-from app.guardrails import check_input, check_output, check_evidence
+from app.embeddings import embed_query
+from app.guardrails import check_evidence, check_input, check_output
+from app.llm import answer
+from app.observability import trace
+from app.vector import search
 
 # ============================================================
 # CONFIGURATION

@@ -38,3 +38,40 @@ def test_chunks_rejects_invalid_overlap():
 
 def test_chunks_empty_text():
     assert list(chunks("")) == []
+
+def test_uploaded_document_is_retrievable(monkeypatch):
+    from unittest.mock import MagicMock
+
+    from app import graph
+    from worker import ingest
+
+    doc = {
+        "id": "d1",
+        "tenant_id": "t",
+        "title": "notes.txt",
+        "owner_sub": "u",
+        "allowed_groups": ["workspace"],
+        "status": "pending",
+        "current_version": 1,
+    }
+    conn = MagicMock()
+    conn.__enter__.return_value.execute.return_value.fetchone.return_value = doc
+    s3 = MagicMock()
+    s3.get_object.return_value = {"ContentLength": 5, "Body": MagicMock()}
+    s3.get_object.return_value["Body"].read.return_value = b"hello"
+    stored = []
+    monkeypatch.setattr(ingest, "connection", lambda: conn)
+    monkeypatch.setattr(ingest, "client", lambda _: s3)
+    monkeypatch.setattr(ingest, "embed_documents", lambda texts: [[0.0]] * len(texts))
+    monkeypatch.setattr(ingest, "upsert", lambda _, vectors: stored.extend(vectors))
+
+    ingest.process_s3_key("tenants/t/incoming/d1/v1.txt")
+
+    hits = [{"id": v["id"], "score": 1.0, "metadata": v["metadata"]} for v in stored]
+    monkeypatch.setattr(graph, "embed_query", lambda _: [0.0])
+    monkeypatch.setattr(graph, "search", lambda *a, **k: hits)
+    found = graph.retrieve({"principal": MagicMock(), "question": "What do my notes say?"})
+
+    assert [(s["document_id"], s["version"], s["status"]) for s in found["sources"]] == [
+        ("d1", "1", "Active")
+    ]

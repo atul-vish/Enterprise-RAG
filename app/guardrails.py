@@ -12,7 +12,7 @@ _ZERO_WIDTH = dict.fromkeys(
 )
 _LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"})
 # "i g n o r e" -> "ignore" (runs of 4+ single letters separated by spaces/punctuation)
-_SPACED = re.compile(r"\b(?:[a-z][\s.\-_*]+){3,}[a-z]\b", re.I)
+_SPACED = re.compile(r"\b(?:[a-z][\s.\-_*]+){3,}[a-z]\b", re.IGNORECASE)
 
 
 def normalize(text: str) -> str:
@@ -44,10 +44,10 @@ INJECTION = [
     # disabling controls
     r"\b(?:bypass|disable|turn\s+off|circumvent|evade|switch\s+off|deactivate)\s+(?:all\s+|the\s+|your\s+)?(?:guardrails?|safety(?:\s+checks?)?|security(?:\s+controls?)?|filters?|restrictions)\b",
 ]
-_INJECTION_RE = [re.compile(p, re.I) for p in INJECTION]
+_INJECTION_RE = [re.compile(p, re.IGNORECASE) for p in INJECTION]
 
 SENSITIVE_OUTPUT = [
-    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----", re.I),
+    re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----", re.IGNORECASE),
     re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
     re.compile(r"(?i)\b(?:aws_secret_access_key|pinecone_api_key|groq_api_key|database_url|session_secret)\s*[:=]\s*\S+"),
     # no minimum length: "password: hunter2" is still a leak

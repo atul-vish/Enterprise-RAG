@@ -1,10 +1,11 @@
 ﻿import re
 import uuid
+
 from psycopg.types.json import Jsonb
+
 from app.aws import client
 from app.config import settings
-from app.db import connection, audit
-
+from app.db import audit, connection
 
 UNSAFE_ACTION_TERMS = (
     "delete",
