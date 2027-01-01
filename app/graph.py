@@ -19,7 +19,7 @@ from app.vector import search
 
 CANDIDATE_LIMIT = 10
 MAX_DOCUMENTS = 5
-MAX_CHUNKS_PER_DOCUMENT = 2
+MAX_CHUNKS_PER_DOCUMENT = 3
 
 
 # ============================================================

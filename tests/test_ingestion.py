@@ -75,3 +75,14 @@ def test_uploaded_document_is_retrievable(monkeypatch):
     assert [(s["document_id"], s["version"], s["status"]) for s in found["sources"]] == [
         ("d1", "1", "Active")
     ]
+
+
+def test_third_chunk_of_a_document_reaches_the_model():
+    from app.graph import group_by_document
+
+    hits = [
+        {"id": str(i), "score": 1 - i / 10, "metadata": {"document_id": "d", "text": str(i)}}
+        for i in range(4)
+    ]
+
+    assert [c["text"] for c in group_by_document(hits)[0]["chunks"]] == ["0", "1", "2"]
