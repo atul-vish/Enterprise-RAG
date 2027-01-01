@@ -6,7 +6,7 @@
 
 <img src="assets/enterprise-rag-thumbnail.png" alt="Enterprise RAG interface preview" width="100%"/>
 
-[**Live demo**](https://enterprise-rag-sukoon2.vercel.app) · [**Demo video**](assets/Demo-video.mp4) · [**Quick start**](#quick-start) · [**Architecture**](#architecture)
+[**Live demo**](https://enterprise-rag-delta-seven.vercel.app) · [**Demo video**](assets/Demo-video.mp4) · [**Quick start**](#quick-start) · [**Architecture**](#architecture)
 
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
