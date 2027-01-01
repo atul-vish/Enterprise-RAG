@@ -77,7 +77,7 @@ flowchart LR
 | Similarity | Cosine |
 | Chunking | 1,200 characters with 180 overlap |
 | Candidates | Top 10, minimum score 0.25 |
-| Context sent to the LLM | Up to 5 documents, 2 chunks each |
+| Context sent to the LLM | Up to 5 documents, 3 chunks each |
 | Generation | Temperature 0.1, strict JSON schema |
 
 ### Design decisions
