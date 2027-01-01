@@ -1,14 +1,16 @@
 import io
 import logging
 from pathlib import Path
+
 from docx import Document
 from pypdf import PdfReader
+
 from app.aws import client
-from app.embeddings import embed_documents
-from app.vector import upsert
 from app.config import settings
-from app.db import connection, audit
-from app.observability import trace, initialize
+from app.db import audit, connection
+from app.embeddings import embed_documents
+from app.observability import initialize, trace
+from app.vector import upsert
 
 initialize()
 
@@ -85,6 +87,10 @@ def process_s3_key(key):
                         "document_id": str(doc["id"]),
                         "title": doc["title"],
                         "page": page,
+                        "chunk_index": i,
+                        # retrieval only returns chunks with a status; a fresh upload is current
+                        "status": "Active",
+                        "version": str(doc["current_version"]),
                         "text": part,
                         "owner_sub": doc["owner_sub"],
                         "allowed_groups": doc["allowed_groups"],

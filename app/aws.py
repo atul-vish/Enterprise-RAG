@@ -1,6 +1,8 @@
 import json
 from functools import lru_cache
+
 import boto3
+
 from app.config import settings
 from app.observability import trace
 

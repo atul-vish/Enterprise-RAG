@@ -1,7 +1,9 @@
 import json
 from contextlib import contextmanager
+
 import psycopg
 from psycopg.rows import dict_row
+
 from app.config import settings
 
 

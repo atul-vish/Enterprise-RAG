@@ -2,8 +2,8 @@ import uuid
 from pathlib import Path
 
 from fastapi import (
-    FastAPI,
     Depends,
+    FastAPI,
     HTTPException,
     Request,
     Response,
@@ -13,30 +13,30 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
-from app.observability import initialize
-from app.demo_context import principal, Principal, SUBJECTS, DEMO_TENANT, subject_for
-from app.auth.roles import Role
-from app.auth.session import (
-    SESSION_COOKIE,
-    session_seconds,
-    new_guest_id,
-    make_token,
-    verify_credentials,
-    too_many_attempts,
-    record_failure,
-    clear_failures,
-)
-from app.auth.dependencies import require_permission
-from app.aws import client
-from app.config import settings
-from app.db import connection, audit
 from app.approval_actions import (
     classify_approval_action,
     execute_approved_export,
 )
-from app.rag import chat
+from app.auth.dependencies import require_permission
+from app.auth.roles import Role
+from app.auth.session import (
+    SESSION_COOKIE,
+    clear_failures,
+    make_token,
+    new_guest_id,
+    record_failure,
+    session_seconds,
+    too_many_attempts,
+    verify_credentials,
+)
+from app.aws import client
+from app.config import settings
+from app.db import audit, connection
+from app.demo_context import DEMO_TENANT, SUBJECTS, Principal, principal, subject_for
 from app.guardrails import classify_input
-from app.memory import history, save_turn, list_messages
+from app.memory import history, list_messages, save_turn
+from app.observability import initialize
+from app.rag import chat
 from worker.ingest import process_s3_key
 
 initialize()

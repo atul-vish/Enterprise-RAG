@@ -6,7 +6,6 @@ from app.auth.roles import Role
 from app.auth.session import SESSION_COOKIE, read_token
 from app.config import settings
 
-
 DEMO_TENANT = "demo-workspace"
 DEMO_GROUPS = ("workspace",)
 
