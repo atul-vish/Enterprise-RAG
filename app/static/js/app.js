@@ -78,7 +78,8 @@ q.addEventListener('input',()=>{q.style.height='44px';q.style.height=Math.min(q.
 q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#form').requestSubmit()}});
 $('#form').addEventListener('submit',e=>{e.preventDefault();const v=q.value.trim();if(v&&!send.disabled){q.value='';q.style.height='44px';ask(v)}});
 $$('.chip').forEach(c=>c.addEventListener('click',()=>{if(!send.disabled)ask(c.dataset.q)}));
-$('#newc').addEventListener('click',resetChat);
+/* confirm the click: on an already empty chat, resetting alone changes nothing visible */
+$('#newc').addEventListener('click',()=>{resetChat();q.value='';q.style.height='44px';q.focus();toast('New conversation started.')});
 $('#risky').addEventListener('click',()=>{location.hash='chat';setTimeout(()=>{if(!send.disabled)ask('Please export the company handbook.')},800)});
 const STATUS={answered:'Grounded',no_evidence:'No evidence',insufficient_evidence:'No evidence',unverified:'Unverified',pending_approval:'Pending approval',not_permitted:'Not permitted',guardrail_blocked:'Blocked'};
 async function askBackend(text){
