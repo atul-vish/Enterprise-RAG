@@ -1,7 +1,7 @@
 import json
 from functools import lru_cache
 
-from groq import Groq
+from groq import APIConnectionError, Groq, InternalServerError, RateLimitError
 
 from app.config import settings
 from app.observability import trace
@@ -78,8 +78,7 @@ def answer(question, evidence, history=None):
         f"USER QUESTION:\n{question}"
     )
 
-    response = client().chat.completions.create(
-        model=s.groq_model,
+    request = dict(
         messages=[
             {"role": "system", "content": system},
             {"role": "user", "content": prompt},
@@ -119,6 +118,15 @@ def answer(question, evidence, history=None):
         temperature=0.1,
         max_completion_tokens=2048,
     )
+
+    # The SDK would sleep through a 429 (20s+ on a per-minute limit); switch model instead.
+    fast = client().with_options(max_retries=0).chat.completions
+    try:
+        response = fast.create(model=s.groq_model, **request)
+    except RateLimitError:
+        response = fast.create(model=s.groq_fallback_model, **request)
+    except (APIConnectionError, InternalServerError):
+        response = client().chat.completions.create(model=s.groq_model, **request)
 
     content = response.choices[0].message.content
 

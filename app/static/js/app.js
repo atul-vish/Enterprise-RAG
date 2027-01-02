@@ -47,7 +47,7 @@ const can=p=>!!role&&ROLES[role].pages.includes(p);
 const loginEl=$('#login'),form=$('#loginForm'),uid=$('#uid'),pwd=$('#pwd'),goBtn=$('#loginGo'),lerr=$('#loginErr'),ID_LABEL={employee_guest:'Employee ID',senior_executive:'Executive ID'},BTN=()=>picked==='guest'?'Continue as guest':'Sign in';
 const checkForm=()=>{goBtn.disabled=!(picked&&(picked==='guest'||(uid.value.trim()&&pwd.value)))};
 function showLogin(){role=null;picked=null;document.body.removeAttribute('data-role');$$('.rolec').forEach(c=>c.setAttribute('aria-checked','false'));form.classList.remove('on','guest');form.reset();pwd.type='password';$('#pwToggle').textContent='Show';goBtn.disabled=true;goBtn.textContent='Sign in';lerr.textContent='';loginEl.classList.add('on');const f=$('.rolec');f&&f.focus()}
-function enterApp(r,u){sessionStorage.setItem('signedIn','1');role=r;document.body.dataset.role=r;$('#whoTxt').textContent=ROLES[r].label+(u&&r!=='guest'?' · '+u:'');$$('[data-go]').forEach(el=>el.classList.toggle('no-access',!can(el.dataset.go)));loginEl.classList.remove('on');approvals=[];updateBadge();route(location.hash.slice(1)||'home');if(cur!=='approvals')loadApprovals();loadMine()}
+function enterApp(r,u){role=r;document.body.dataset.role=r;$('#whoTxt').textContent=ROLES[r].label+(u&&r!=='guest'?' · '+u:'');$$('[data-go]').forEach(el=>el.classList.toggle('no-access',!can(el.dataset.go)));loginEl.classList.remove('on');approvals=[];updateBadge();route(location.hash.slice(1)||'home');if(cur!=='approvals')loadApprovals();loadMine()}
 $$('.rolec').forEach(c=>c.addEventListener('click',()=>{picked=c.dataset.role;$$('.rolec').forEach(x=>x.setAttribute('aria-checked',String(x===c)));$('#uidLabel').textContent=ID_LABEL[picked]||'';form.classList.add('on');form.classList.toggle('guest',picked==='guest');goBtn.textContent=BTN();lerr.textContent='';pwd.value='';checkForm();if(picked==='guest')goBtn.focus();else uid.focus()}));
 [uid,pwd].forEach(i=>i.addEventListener('input',()=>{lerr.textContent='';checkForm()}));
 $('#pwToggle').addEventListener('click',()=>{const s=pwd.type==='password';pwd.type=s?'text':'password';$('#pwToggle').textContent=s?'Hide':'Show'});
@@ -61,11 +61,8 @@ form.addEventListener('submit',async e=>{e.preventDefault();if(goBtn.disabled)re
   const d=await r.json();pwd.value='';goBtn.textContent=BTN();enterApp(d.role,d.user_id);toast('Signed in as '+ROLES[d.role].label+'.')});
 $('#logout').addEventListener('click',async()=>{try{await fetch('/api/demo/logout',{method:'POST',credentials:'same-origin'})}catch(e){}
   resetChat();location.hash='home';showLogin()});
-/* every visit starts at the login page; only a refresh of a signed-in tab skips it */
-async function boot(){let ctx=null;const refresh=performance.getEntriesByType('navigation')[0]?.type==='reload'&&sessionStorage.getItem('signedIn');
-  if(!refresh)sessionStorage.removeItem('signedIn');
-  else try{const r=await fetch('/api/demo/context',{credentials:'same-origin'});if(r.ok)ctx=await r.json()}catch(e){}
-  if(ctx&&ROLES[ctx.role])enterApp(ctx.role,ctx.user_id);else showLogin()}
+/* every load, including a refresh, starts at the login page */
+function boot(){showLogin()}
 $$('[data-go]').forEach(b=>b.addEventListener('click',()=>{if(location.hash.slice(1)===b.dataset.go)route(b.dataset.go);else location.hash=b.dataset.go}));
 addEventListener('hashchange',()=>route(location.hash.slice(1)));addEventListener('resize',updatePills);
 function renderSources(){const e=$('#srcs');if(e)e.innerHTML=docs.map(d=>`<span class="src"><i style="background:${d.color}"></i>${esc(d.name)}</span>`).join('')}
@@ -79,7 +76,7 @@ q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefau
 $('#form').addEventListener('submit',e=>{e.preventDefault();const v=q.value.trim();if(v&&!send.disabled){q.value='';q.style.height='44px';ask(v)}});
 $$('.chip').forEach(c=>c.addEventListener('click',()=>{if(!send.disabled)ask(c.dataset.q)}));
 /* confirm the click: on an already empty chat, resetting alone changes nothing visible */
-$('#newc').addEventListener('click',()=>{resetChat();q.value='';q.style.height='44px';q.focus();toast('New conversation started.')});
+$('#newc').addEventListener('click',()=>{resetChat();$('#mine').hidden=true;q.value='';q.style.height='44px';q.focus();toast('New conversation started.')});
 $('#risky').addEventListener('click',()=>{location.hash='chat';setTimeout(()=>{if(!send.disabled)ask('Please export the company handbook.')},800)});
 const STATUS={answered:'Grounded',no_evidence:'No evidence',insufficient_evidence:'No evidence',unverified:'Unverified',pending_approval:'Pending approval',not_permitted:'Not permitted',guardrail_blocked:'Blocked'};
 async function askBackend(text){
@@ -154,7 +151,7 @@ async function decide(card,approve){
   loadApprovals()}
 // requesters without the Approvals page find their requests (and downloads) here, even after a reload
 async function loadMine(){
-  const card=$('#mine'),list=$('#mineList');card.hidden=true;list.innerHTML='';
+  const card=$('#mine'),list=$('#mineList');card.hidden=true;card.open=false;list.innerHTML='';
   if(role!=='employee_guest')return;
   let rows;try{rows=(await api('/api/approvals/mine')).approvals.slice(0,3)}catch(e){return}
   list.innerHTML='';
