@@ -73,6 +73,35 @@ def upsert(tenant, records):
     return index().upsert(vectors=records, namespace=namespace(tenant))
 
 
+@trace("list_documents")
+def indexed_documents(tenant, groups, owner):
+    """One entry per indexed document version the caller may read, with its passage count."""
+    # Any non-zero vector will do: we want every passage, not the closest ones.
+    probe = [1.0] + [0.0] * (settings().embed_dim - 1)
+    found = {}
+    # shortcut: 1000 passages is Pinecone's limit with metadata; page by id beyond that.
+    for hit in search(tenant, probe, groups, owner, limit=1000):
+        meta = hit["metadata"]
+        key = (
+            meta.get("document_id") or hit["id"],
+            str(meta.get("version", "")),
+            meta.get("status", ""),
+        )
+        entry = found.setdefault(
+            key,
+            {
+                "id": key[0],
+                "title": meta.get("title", "Document"),
+                "version": key[1],
+                "status": key[2],
+                "date": meta.get("effective_date"),
+                "chunks": 0,
+            },
+        )
+        entry["chunks"] += 1
+    return sorted(found.values(), key=lambda d: (d["title"], d["version"]))
+
+
 @trace("search")
 def search(tenant, vector, groups, owner, limit=5):
     acl = {

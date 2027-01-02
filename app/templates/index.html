@@ -91,11 +91,10 @@
 <div class="pg" id="p-documents" data-route="documents">
   <div class="pg-head"><div class="eyebrow">Documents</div><h2>Index approved documents.</h2></div>
   <div class="pg-body"><div class="card col"><div class="cscroll"><div class="vbox" id="view-documents">
-        <label class="dz" id="dz" for="file"><span data-i="upload"></span><b>Drop a document to index it</b><span>PDF, DOCX, TXT or MD, or click to browse</span><input id="file" type="file" hidden accept=".pdf,.doc,.docx,.txt,.md"></label>
+        <label class="dz" id="dz" for="file"><span data-i="upload"></span><b>Drop a document to index it</b><span>PDF, DOCX, TXT or MD, or click to browse</span><input id="file" type="file" hidden accept=".pdf,.docx,.txt,.md"></label>
         <div class="pipe" id="pipe"><div class="stn"><small>Step 1</small><b>Upload to S3</b><div class="bar"><i></i></div></div><div class="stn"><small>Step 2</small><b>Chunk text</b><div class="bar"><i></i></div></div><div class="stn"><small>Step 3</small><b>BGE embeddings</b><div class="bar"><i></i></div></div><div class="stn"><small>Step 4</small><b>Index in Pinecone</b><div class="bar"><i></i></div></div></div>
-        <button class="bt" id="sample" type="button">Index a sample document</button>
         <div class="sec">Approved knowledge base</div><div class="list" id="docs"></div></div></div></div>
-    <aside class="vis"><div class="card note"><small>What happens on upload</small><p>The file goes to Amazon S3, is split into passages, embedded with BGE-small and indexed in Pinecone. A new stack then appears in the archive.</p></div></aside></div>
+    <aside class="vis"><div class="card note"><small>What happens on upload</small><p>The file goes to Amazon S3, is split into passages, embedded with BGE-small and indexed in Pinecone. Everyone who can ask questions, guests included, can then get answers from it.</p></div></aside></div>
 </div>
 
 <div class="pg" id="p-approvals" data-route="approvals">

@@ -34,7 +34,7 @@ const ROUTES=['home','chat','documents','approvals','metrics','pipeline'];let cu
 function placeInd(el,ind){if(!el)return;ind.style.width=el.offsetWidth+'px';ind.style.height=el.offsetHeight+'px';ind.style.transform=`translate(${el.offsetLeft}px,${el.offsetTop}px)`}
 function updatePills(){let act=null;$$('.pill').forEach(p=>{const on=p.dataset.go===cur;p.classList.toggle('on',on);if(on)act=p});const ind=$('#pillind');ind.style.opacity=act?1:0;if(act)placeInd(act,ind)}
 function route(name){if(!ROUTES.includes(name))name='home';if(role&&!can(name)){name='home';history.replaceState(null,'','#home')}cur=name;$$('.pg').forEach(p=>p.classList.toggle('on',p.dataset.route===name));updatePills();window.GL&&GL.setRoute(ROUTES.indexOf(name));
-  $$('.pg.on .cscroll').forEach(e=>e.scrollTop=0);if(name==='metrics')renderMetrics(true);if(name==='approvals'){renderApprovals();loadApprovals()}if(name==='documents')renderDocs()}
+  $$('.pg.on .cscroll').forEach(e=>e.scrollTop=0);if(name==='metrics')renderMetrics(true);if(name==='approvals'){renderApprovals();loadApprovals()}if(name==='documents')loadDocs()}
 const tab=v=>{location.hash=v};
 
 /* ---------- roles and login ---------- */
@@ -112,17 +112,39 @@ async function ask(text){
 async function stream(el,text,wb){const w=text.split(' ');for(let i=0;i<w.length;i++){el.textContent+=(i?' ':'')+w[i];wb.scrollTop=wb.scrollHeight;if(!reduce)await sleep(24)}if(reduce)el.textContent=text}
 
 /* ---------- documents ---------- */
-function renderDocs(){renderSources();$('#docs').innerHTML=docs.map((d,i)=>`<div class="drow" style="animation-delay:${i*.05}s"><span class="sw" style="background:${d.color}"></span><div><h4>${esc(d.name)}</h4><p>${d.ver} · ${d.pages} pages · ${d.chunks} chunks · updated ${d.upd}</p></div><span class="tag ok">Indexed</span></div>`).join('')||'<div class="empty">No approved documents yet. Drop a file above to index your first one.</div>';}
+const DOC_TAG={Active:['ok','Searchable'],Superseded:['mute','Superseded'],ready:['mute','File only, not searchable'],pending:['warn','Upload not finished'],processing:['warn','Indexing'],failed:['bad','Failed'],retired:['mute','Retired']};
+const docRow=(d,i)=>{const[cls,label]=DOC_TAG[d.status]||['mute',d.status];
+  const info=[d.version&&'v'+d.version,d.chunks&&d.chunks+(d.chunks===1?' passage':' passages'),d.date].filter(Boolean).join(' · ');
+  return`<div class="drow" style="animation-delay:${Math.min(i,8)*.05}s"><span class="sw" style="background:${COLORS[i%COLORS.length]}"></span><div><h4>${esc(d.title)}</h4><p>${esc(info)}</p></div><span class="tag ${cls}">${esc(label)}</span></div>`};
+async function loadDocs(){
+  if(!can('documents'))return;
+  const el=$('#docs');if(!el.children.length)el.innerHTML='<div class="empty">Loading documents…</div>';
+  try{const rows=(await api('/api/documents')).documents;
+    el.innerHTML=rows.map(docRow).join('')||'<div class="empty">No approved documents yet. Drop a file above to index your first one.</div>'}
+  catch(e){if(e.status!==401)el.innerHTML='<div class="empty">Could not load documents. Open this page again to retry.</div>'}}
 let busy=false;
-async function ingest(name){if(busy)return;busy=true;const stn=$$('.stn');stn.forEach(s=>s.className='stn');
-  for(let i=0;i<4;i++){stn[i].classList.add('on');window.GL&&GL.setStation(i);await sleep(reduce?80:780);stn[i].className='stn ok'}
-  await new Promise(r=>fly($('#dz'),'#2e8bff',r));
-  const pages=Math.round(rand(6,30)),d={id:'d'+Date.now(),name:name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').slice(0,44)||'Untitled document',ver:'v1.0',pages,chunks:pages*3+Math.round(rand(0,9)),color:COLORS[docs.length%COLORS.length],upd:'today',keys:[name.toLowerCase().slice(0,6)]};
-  docs.push(d);window.GL&&GL.addDoc(d);renderDocs();toast(`"${d.name}" is indexed and searchable.`);window.GL&&GL.setStation(-1);busy=false}
-$('#file').addEventListener('change',e=>{const f=e.target.files[0];if(f)ingest(f.name);e.target.value=''});
-$('#sample').onclick=()=>ingest(['Procurement Guidelines.pdf','Data Retention Schedule.docx','Customer Escalation Playbook.md'][docs.length%3]);
+async function ingest(file){
+  if(busy||!file)return;
+  if(!/\.(pdf|docx|txt|md)$/i.test(file.name))return toast('Use a PDF, DOCX, TXT or MD file.');
+  if(file.size>10*1024*1024)return toast('The file is larger than 10 MB.');
+  busy=true;const stn=$$('.stn');stn.forEach(s=>s.className='stn');
+  const post=(url,body)=>api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  try{
+    stn[0].classList.add('on');window.GL&&GL.setStation(0);
+    const u=await post('/api/documents/uploads',{filename:file.name});
+    const put=await fetch(u.upload_url,{method:'PUT',headers:u.headers,body:file});
+    if(!put.ok)throw new Error('storage');
+    stn[0].className='stn ok';
+    // the server chunks, embeds and indexes in one request, so these finish together
+    stn.slice(1).forEach(s=>s.classList.add('on'));window.GL&&GL.setStation(2);
+    await post('/api/documents/complete',{document_id:u.document_id});
+    stn.forEach(s=>s.className='stn ok');fly($('#dz'),'#2e8bff');
+    toast(`"${file.name}" is indexed and searchable.`)}
+  catch(e){stn.forEach(s=>s.className='stn');if(e.status!==401)toast(e.status?e.message:'Upload to storage failed.')}
+  finally{busy=false;window.GL&&GL.setStation(-1);loadDocs()}}
+$('#file').addEventListener('change',e=>{ingest(e.target.files[0]);e.target.value=''});
 const dz=$('#dz');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over')}));
-dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)ingest(f.name)});
+dz.addEventListener('drop',e=>ingest(e.dataTransfer.files[0]));
 
 /* ---------- approvals ---------- */
 async function api(url,options){
@@ -299,6 +321,6 @@ setInterval(()=>{if(document.hidden)return;latency.push(+(1.0+rand(0,.9)+(Math.r
 })();
 
 /* ---------- start ---------- */
-updateBadge();renderDocs();renderApprovals();renderMetrics(false);
+updateBadge();renderApprovals();renderMetrics(false);
 route(location.hash.slice(1)||'home');
 boot();
