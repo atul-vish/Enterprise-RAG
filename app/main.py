@@ -4,6 +4,8 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi import (
     BackgroundTasks,
     Depends,
@@ -40,7 +42,7 @@ from app.config import settings
 from app.db import audit, connection
 from app.demo_context import DEMO_TENANT, SUBJECTS, Principal, principal, subject_for
 from app.guardrails import classify_input
-from app.memory import history, list_messages, save_turn
+from app.memory import history, list_messages, owned_by_other, save_turn
 from app.embeddings import embed_query
 from app.vector import index
 from app.observability import initialize
@@ -66,7 +68,33 @@ async def lifespan(_app):
     yield
 
 
-app = FastAPI(title="Enterprise RAG", docs_url="/api/docs", lifespan=lifespan)
+# No public API docs or schema: they list every route and field.
+app = FastAPI(
+    title="Enterprise RAG",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+    lifespan=lifespan,
+)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError):
+    # The default reply repeats the input (passwords too) and the field schema.
+    message = (
+        "Questions need 3 to 2000 characters."
+        if request.url.path == "/api/chat"
+        else "Invalid request. Please check what you entered."
+    )
+    return JSONResponse({"detail": message}, status_code=422)
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, exc: Exception):
+    # The traceback still goes to the server log.
+    return JSONResponse(
+        {"detail": "Something went wrong. Please try again."}, status_code=500
+    )
 
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 templates = Jinja2Templates(directory=BASE / "templates")
@@ -120,19 +148,27 @@ def _audit_login(actor: str, action: str, detail: dict) -> None:
         pass
 
 
+def client_ip(request: Request) -> str:
+    """The visitor's address. Behind Vercel and Render the socket address is a proxy."""
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    return forwarded or (request.client.host if request.client else "unknown")
+
+
 @app.post("/api/auth/login")
 def login(
     body: LoginRequest,
     response: Response,
     request: Request,
+    background: BackgroundTasks,
 ):
     if not settings().session_secret:
         raise HTTPException(503, "Login is not configured on the server.")
 
-    ip = request.client.host if request.client else "unknown"
-    key = f"{ip}|{body.role.value}|{body.user_id.strip().lower()}"
+    key = f"{client_ip(request)}|{body.role.value}|{body.user_id.strip().lower()}"
+    # Second cap per role, for guessing spread over many (or faked) addresses.
+    account = f"account|{body.role.value}"
 
-    if too_many_attempts(key):
+    if too_many_attempts(key) or too_many_attempts(account, limit=30, window=900):
         raise HTTPException(
             429,
             "Too many failed attempts. Try again in a few minutes.",
@@ -140,10 +176,11 @@ def login(
 
     if not verify_credentials(body.role, body.user_id, body.password):
         record_failure(key)
+        record_failure(account, window=900)
         _audit_login(
             "anonymous",
             "login_failed",
-            {"role": body.role.value, "user_id": body.user_id.strip()[:64]},
+            {"role": body.role.value},
         )
         raise HTTPException(401, "Incorrect ID or password.")
 
@@ -160,10 +197,12 @@ def login(
         path="/",
     )
 
-    _audit_login(
+    # Written after the reply is sent, so sign-in never waits for the database.
+    background.add_task(
+        _audit_login,
         SUBJECTS[body.role],
         "login_success",
-        {"role": body.role.value, "user_id": user_id},
+        {"role": body.role.value},
     )
 
     return {
@@ -175,12 +214,13 @@ def login(
 
 
 @app.post("/api/auth/guest")
-def guest_login(response: Response, request: Request):
+def guest_login(
+    response: Response, request: Request, background: BackgroundTasks
+):
     if not settings().session_secret:
         raise HTTPException(503, "Login is not configured on the server.")
 
-    ip = request.client.host if request.client else "unknown"
-    key = f"guest|{ip}"
+    key = f"guest|{client_ip(request)}"
 
     # Guests need no password, so cap how many sessions one address can open.
     if too_many_attempts(key, limit=20, window=600):
@@ -202,7 +242,8 @@ def guest_login(response: Response, request: Request):
         path="/",
     )
 
-    _audit_login(
+    background.add_task(
+        _audit_login,
         subject_for(Role.GUEST, guest_id),
         "login_guest",
         {"role": Role.GUEST.value},
@@ -269,7 +310,7 @@ def ready():
     except Exception as exc:
         raise HTTPException(
             503,
-            "Database unavailable",
+            "Service unavailable",
         ) from exc
 
 
@@ -422,6 +463,11 @@ def documents(
 # -------------------------------------------------------------------
 
 
+def require_own_conversation(p: Principal, conversation_id: uuid.UUID) -> None:
+    if owned_by_other(p.tenant, p.subject, conversation_id):
+        raise HTTPException(403, "You don't have access to this conversation.")
+
+
 @app.post("/api/chat")
 def ask(
     body: Ask,
@@ -506,6 +552,8 @@ def ask(
     prior = (
         history(p.tenant, p.subject, conversation_id) if body.conversation_id else []
     )
+    if body.conversation_id and not prior:
+        require_own_conversation(p, conversation_id)
 
     try:
         result = chat(p, body.question, prior)
@@ -552,13 +600,13 @@ def conversation_messages(
     conversation_id: uuid.UUID,
     p: Principal = Depends(require_permission("chat")),
 ):
+    messages = list_messages(p.tenant, p.subject, conversation_id)
+    if not messages:
+        require_own_conversation(p, conversation_id)
+
     return {
         "conversation_id": str(conversation_id),
-        "messages": list_messages(
-            p.tenant,
-            p.subject,
-            conversation_id,
-        ),
+        "messages": messages,
     }
 
 
@@ -800,6 +848,10 @@ def approval_status(
         ).fetchone()
 
         if not row:
+            if conn.execute(
+                "SELECT 1 FROM approvals WHERE id = %s", (approval_id,)
+            ).fetchone():
+                raise HTTPException(403, "You don't have access to this request.")
             raise HTTPException(
                 404,
                 "Approval not found",

@@ -167,7 +167,7 @@ python -m worker.ingest_local --upload   # embed and index into Pinecone
 uvicorn app.main:app --reload
 ```
 
-Open <http://127.0.0.1:8000>. API docs are at <http://127.0.0.1:8000/api/docs>.
+Open <http://127.0.0.1:8000>.
 
 ### Docker
 

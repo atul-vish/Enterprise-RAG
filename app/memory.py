@@ -86,3 +86,19 @@ def list_messages(
             """,
             (tenant, owner_sub, conversation_id),
         ).fetchall()
+
+
+def owned_by_other(tenant: str, owner_sub: str, conversation_id: uuid.UUID) -> bool:
+    """True if this conversation holds messages belonging to someone else."""
+    with connection() as conn:
+        return bool(
+            conn.execute(
+                """
+                SELECT 1 FROM chat_messages
+                WHERE conversation_id = %s
+                  AND NOT (tenant_id = %s AND owner_sub = %s)
+                LIMIT 1
+                """,
+                (conversation_id, tenant, owner_sub),
+            ).fetchone()
+        )
