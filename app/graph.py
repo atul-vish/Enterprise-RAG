@@ -312,6 +312,15 @@ def group_by_document(hits):
 # ============================================================
 
 
+def plain_text(text):
+    """Strip Markdown symbols from a passage for display on source cards."""
+    text = re.sub(r"\|(?:[ \t]*:?-{3,}:?[ \t]*\|)+", "", text)  # table dividers
+    text = re.sub(r"(?<!\S)#{1,6}[ \t]+|^>[ \t]*|\*\*|`", "", text, flags=re.M)
+    text = re.sub(r"\|\s*\|", "; ", text)  # table row breaks
+    text = re.sub(r"[ \t]*\|[ \t]*", " · ", text)
+    return " ".join(text.split()).strip("·; ")
+
+
 @trace("retrieve")
 def retrieve(s):
 
@@ -395,7 +404,9 @@ def retrieve(s):
             "pages": sorted(
                 {chunk["page"] for chunk in doc["chunks"] if chunk["page"] is not None}
             ),
-            "excerpt": "\n\n".join(chunk["text"][:320] for chunk in doc["chunks"]),
+            "excerpt": "\n\n".join(
+                plain_text(chunk["text"])[:320] for chunk in doc["chunks"]
+            ),
         }
         for i, doc in enumerate(documents)
     ]

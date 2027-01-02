@@ -70,7 +70,7 @@
     <h1 id="h1">Ask your organization's knowledge.</h1>
     <p class="lead">Enterprise RAG answers only from approved documents. Every answer shows its source, risky requests wait for a person, and every step leaves a trace.</p>
     <div class="row"><button class="btn dark" data-go="chat">Ask a question</button><button class="btn" data-go="pipeline">See how it works</button></div>
-    <div class="stack"><span>Amazon S3</span><span>Bedrock Titan</span><span>Pinecone</span><span>LangGraph</span><span>Nova Lite</span><span>PostgreSQL</span><span>GlassFlow Rius</span></div>
+    <div class="stack"><span>Amazon S3</span><span>BGE embeddings</span><span>Pinecone</span><span>LangGraph</span><span>Groq GPT-OSS</span><span>PostgreSQL</span><span>GlassFlow Rius</span></div>
   </div>
   <div class="tiles"><button class="tile card tilt" data-go="chat" style="--c:var(--sage)"><i class="dot"></i><b>Knowledge chat</b><span>Ask in plain language and get cited answers.</span><em>Open →</em></button><button class="tile card tilt" data-go="documents" style="--c:var(--blue)"><i class="dot"></i><b>Documents</b><span>Upload files and watch them get indexed.</span><em>Open →</em></button><button class="tile card tilt" data-go="approvals" style="--c:var(--rose)"><i class="dot"></i><b>Approvals</b><span>Risky requests wait for a person.</span><em>Open →</em></button><button class="tile card tilt" data-go="metrics" style="--c:var(--sand)"><i class="dot"></i><b>Metrics</b><span>Latency and traces for every step.</span><em>Open →</em></button><button class="tile card tilt" data-go="pipeline" style="--c:var(--lilac)"><i class="dot"></i><b>How it works</b><span>From upload to answer in six steps.</span><em>Open →</em></button></div>
 </div></div>
@@ -92,10 +92,10 @@
   <div class="pg-head"><div class="eyebrow">Documents</div><h2>Index approved documents.</h2></div>
   <div class="pg-body"><div class="card col"><div class="cscroll"><div class="vbox" id="view-documents">
         <label class="dz" id="dz" for="file"><span data-i="upload"></span><b>Drop a document to index it</b><span>PDF, DOCX, TXT or MD, or click to browse</span><input id="file" type="file" hidden accept=".pdf,.doc,.docx,.txt,.md"></label>
-        <div class="pipe" id="pipe"><div class="stn"><small>Step 1</small><b>Upload to S3</b><div class="bar"><i></i></div></div><div class="stn"><small>Step 2</small><b>Chunk text</b><div class="bar"><i></i></div></div><div class="stn"><small>Step 3</small><b>Titan embeddings</b><div class="bar"><i></i></div></div><div class="stn"><small>Step 4</small><b>Index in Pinecone</b><div class="bar"><i></i></div></div></div>
+        <div class="pipe" id="pipe"><div class="stn"><small>Step 1</small><b>Upload to S3</b><div class="bar"><i></i></div></div><div class="stn"><small>Step 2</small><b>Chunk text</b><div class="bar"><i></i></div></div><div class="stn"><small>Step 3</small><b>BGE embeddings</b><div class="bar"><i></i></div></div><div class="stn"><small>Step 4</small><b>Index in Pinecone</b><div class="bar"><i></i></div></div></div>
         <button class="bt" id="sample" type="button">Index a sample document</button>
         <div class="sec">Approved knowledge base</div><div class="list" id="docs"></div></div></div></div>
-    <aside class="vis"><div class="card note"><small>What happens on upload</small><p>The file goes to Amazon S3, is split into passages, embedded with Bedrock Titan and indexed in Pinecone. A new stack then appears in the archive.</p></div></aside></div>
+    <aside class="vis"><div class="card note"><small>What happens on upload</small><p>The file goes to Amazon S3, is split into passages, embedded with BGE-small and indexed in Pinecone. A new stack then appears in the archive.</p></div></aside></div>
 </div>
 
 <div class="pg" id="p-approvals" data-route="approvals">
@@ -121,9 +121,9 @@
   <div class="grid six" id="steps">
     <article class="card step rv tilt" data-st="0" style="--c:var(--sage)"><i class="dot"></i><small>Step 1</small><h3>Upload</h3><p>Approved files land in Amazon S3, so there is one source of truth.</p></article>
     <article class="card step rv tilt" data-st="1" style="--c:var(--blue)"><i class="dot"></i><small>Step 2</small><h3>Chunk</h3><p>Each file is split into passages that keep their page and section.</p></article>
-    <article class="card step rv tilt" data-st="2" style="--c:var(--blue)"><i class="dot"></i><small>Step 3</small><h3>Embed</h3><p>Amazon Bedrock Titan turns every passage into a vector.</p></article>
+    <article class="card step rv tilt" data-st="2" style="--c:var(--blue)"><i class="dot"></i><small>Step 3</small><h3>Embed</h3><p>The BGE-small model turns every passage into a vector.</p></article>
     <article class="card step rv tilt" data-st="3" style="--c:var(--sand)"><i class="dot"></i><small>Step 4</small><h3>Index</h3><p>Vectors are stored in Pinecone with their source details attached.</p></article>
-    <article class="card step rv tilt" data-st="4" style="--c:var(--rose)"><i class="dot"></i><small>Step 5</small><h3>Answer</h3><p>A LangGraph workflow retrieves context, Amazon Nova Lite writes the reply, guardrails check it.</p></article>
+    <article class="card step rv tilt" data-st="4" style="--c:var(--rose)"><i class="dot"></i><small>Step 5</small><h3>Answer</h3><p>A LangGraph workflow retrieves context, GPT-OSS 120B on Groq writes the reply, guardrails check it.</p></article>
     <article class="card step rv tilt" data-st="5" style="--c:var(--slate)"><i class="dot"></i><small>Step 6</small><h3>Record</h3><p>PostgreSQL keeps chats and records. GlassFlow Rius traces each step.</p></article>
   </div>
 </div>

@@ -11,11 +11,13 @@ from fastapi import (
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from groq import RateLimitError
 from pydantic import BaseModel, Field
 
 from app.approval_actions import (
     classify_approval_action,
     execute_approved_export,
+    is_action_request,
 )
 from app.auth.dependencies import require_permission
 from app.auth.roles import Role
@@ -421,10 +423,7 @@ def ask(
             f"Input guardrail blocked this request ({reason}).",
         )
 
-    risky = any(
-        x in body.question.lower()
-        for x in ("delete", "export", "send to", "update policy")
-    )
+    risky = is_action_request(body.question)
 
     if risky and p.role == Role.GUEST:
         return {
@@ -487,7 +486,13 @@ def ask(
         conversation_id,
     )
 
-    result = chat(p, body.question, prior)
+    try:
+        result = chat(p, body.question, prior)
+    except RateLimitError as exc:
+        raise HTTPException(
+            429,
+            "The demo has reached its AI model usage limit. Please try again later.",
+        ) from exc
 
     save_turn(
         p.tenant,
