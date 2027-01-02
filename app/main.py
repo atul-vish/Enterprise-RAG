@@ -44,7 +44,7 @@ from app.demo_context import DEMO_TENANT, SUBJECTS, Principal, principal, subjec
 from app.guardrails import classify_input
 from app.memory import history, list_messages, owned_by_other, save_turn
 from app.embeddings import embed_query
-from app.vector import index
+from app.vector import index, indexed_documents
 from app.observability import initialize
 from app.rag import chat
 from worker.ingest import process_s3_key
@@ -455,7 +455,24 @@ def documents(
             ),
         ).fetchall()
 
-    return {"documents": rows}
+    # Policies loaded by the ingest script exist only in the search index, and
+    # failed or unfinished uploads only in the database, so show both.
+    indexed = indexed_documents(p.tenant, p.groups, p.subject)
+    known = {d["id"] for d in indexed}
+    others = [
+        {
+            "id": str(r["id"]),
+            "title": r["title"],
+            "version": str(r["current_version"]),
+            "status": r["status"],
+            "date": r["created_at"].date().isoformat() if r["created_at"] else None,
+            "chunks": 0,
+        }
+        for r in rows
+        if str(r["id"]) not in known
+    ]
+
+    return {"documents": others + indexed}
 
 
 # -------------------------------------------------------------------
@@ -477,18 +494,14 @@ def ask(
     reason = classify_input(body.question)
 
     if reason:
-        with connection() as conn:
-            audit(
-                conn,
-                p.subject,
-                p.tenant,
-                "guardrail_input_blocked",
-                {"reason": reason},
-            )
-
-        raise HTTPException(
-            400,
-            f"Input guardrail blocked this request ({reason}).",
+        # Returned, not raised, so the audit record is written after the reply.
+        background.add_task(
+            _audit_login, p.subject, "guardrail_input_blocked", {"reason": reason}
+        )
+        return JSONResponse(
+            {"detail": f"Input guardrail blocked this request ({reason})."},
+            status_code=400,
+            background=background,
         )
 
     risky = is_action_request(body.question)
