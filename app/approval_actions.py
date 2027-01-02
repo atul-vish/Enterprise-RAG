@@ -26,6 +26,24 @@ NEGATED_EXPORT = re.compile(
 )
 
 
+# A command or "can you ..." request, not a question that only mentions the verb.
+ACTION_REQUEST = re.compile(
+    r"(?:^|[.!?;,]|\b(?:and|then)\b)\s*"
+    r"(?:(?:please|kindly)\s+)?"
+    r"(?:(?:(?:can|could|would|will)\s+you|i\s+(?:need|want|would\s+like)(?:\s+you)?\s+to"
+    r"|i'd\s+like(?:\s+you)?\s+to)\s+)?"
+    r"(?:(?:please|kindly)\s+)?"
+    r"(?:delete|export(?!\s+(?:of|controls?|rules|polic))"
+    r"|send\b[^.?!]*\bto|update\b[^.?!]*\bpolicy)\b",
+    re.IGNORECASE,
+)
+
+
+def is_action_request(question: str) -> bool:
+    """True when the user asks for something to be done, so it needs approval."""
+    return bool(ACTION_REQUEST.search(" ".join(question.split())))
+
+
 def classify_approval_action(question: str) -> str:
     """Permit only explicit requests to export a handbook."""
     text = " ".join(question.lower().split())
