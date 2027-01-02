@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     memory_turns: int = 6
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
+    # Answers when the main model is rate limited; Groq counts limits per model.
+    groq_fallback_model: str = "openai/gpt-oss-20b"
     # Login. Set these in .env; login is refused while any of them is empty.
     session_secret: str = ""
     employee_id: str = ""

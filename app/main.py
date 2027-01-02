@@ -1,7 +1,11 @@
+import logging
+import threading
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import (
+    BackgroundTasks,
     Depends,
     FastAPI,
     HTTPException,
@@ -37,6 +41,8 @@ from app.db import audit, connection
 from app.demo_context import DEMO_TENANT, SUBJECTS, Principal, principal, subject_for
 from app.guardrails import classify_input
 from app.memory import history, list_messages, save_turn
+from app.embeddings import embed_query
+from app.vector import index
 from app.observability import initialize
 from app.rag import chat
 from worker.ingest import process_s3_key
@@ -45,7 +51,22 @@ initialize()
 
 
 BASE = Path(__file__).resolve().parent
-app = FastAPI(title="Enterprise RAG", docs_url="/api/docs")
+def warm_up():
+    """Load the embedding model and connect to Pinecone before the first question."""
+    try:
+        embed_query("warm up")
+        index()
+    except Exception:
+        logging.getLogger(__name__).warning("Warm-up failed", exc_info=True)
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    threading.Thread(target=warm_up, daemon=True).start()  # never delays startup
+    yield
+
+
+app = FastAPI(title="Enterprise RAG", docs_url="/api/docs", lifespan=lifespan)
 
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 templates = Jinja2Templates(directory=BASE / "templates")
@@ -404,6 +425,7 @@ def documents(
 @app.post("/api/chat")
 def ask(
     body: Ask,
+    background: BackgroundTasks,
     p: Principal = Depends(require_permission("chat")),
 ):
     reason = classify_input(body.question)
@@ -480,10 +502,9 @@ def ask(
 
     conversation_id = body.conversation_id or uuid.uuid4()
 
-    prior = history(
-        p.tenant,
-        p.subject,
-        conversation_id,
+    # A new conversation has no history, so skip that database round trip.
+    prior = (
+        history(p.tenant, p.subject, conversation_id) if body.conversation_id else []
     )
 
     try:
@@ -494,7 +515,9 @@ def ask(
             "The demo has reached its AI model usage limit. Please try again later.",
         ) from exc
 
-    save_turn(
+    # Saved after the reply is sent, so the user doesn't wait for the database.
+    background.add_task(
+        save_turn,
         p.tenant,
         p.subject,
         conversation_id,

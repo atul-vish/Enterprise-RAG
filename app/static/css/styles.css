@@ -310,3 +310,5 @@ body[data-role="senior_executive"] .who i{background:var(--rose)}
 .lform.guest .creds{display:none}
 .lform.guest .gnote{display:block}
 body[data-role="guest"] .who i{background:var(--blue)}
+
+#mine summary{cursor:pointer}#mine summary small{display:inline}
