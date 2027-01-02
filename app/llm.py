@@ -138,6 +138,16 @@ def answer(question, evidence, history=None):
     except json.JSONDecodeError as exc:
         raise RuntimeError("Groq returned invalid structured JSON.") from exc
 
+    # The smaller fallback model leaves the answer blank when it has no evidence.
+    if (
+        isinstance(result, dict)
+        and result.get("evidence_status") == "insufficient_evidence"
+        and not str(result.get("answer") or "").strip()
+    ):
+        result["answer"] = (
+            "I’m sorry, but I don’t have sufficient evidence to answer that question."
+        )
+
     if (
         not isinstance(result, dict)
         or not isinstance(result.get("answer"), str)
